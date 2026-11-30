@@ -1,5 +1,11 @@
 # mikro-mk3
 
+## 0.3.1
+
+### Patch Changes
+
+- fa260e3: New Help page: links into the online manual, a SHIFT + pads reference, common fixes, release notes and a link to report a problem.
+
 ## 0.3.0
 
 ### Minor Changes
