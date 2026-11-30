@@ -162,3 +162,18 @@ Next:
 - `captures/hidlogs/idle_ni_service_running_20261130_090555.log`
   gitignored (feature 0xD9 device-unique string). The USB serial (string 3)
   remains in descriptor dumps and pcaps.
+
+## 2026-11-30: step 6, app v0.1
+
+- `app/`: Cargo workspace (core lib + Tauri shell) and React/Tailwind/shadcn UI.
+  21 unit tests, including protocol decode from captured hex and engine
+  behaviour (thresholds, velocity window, shift-layer release symmetry,
+  release_all).
+- Headless `mikro-cli` run against the device: connected (serial 000085DB),
+  reported missing MIDI port, blanked LEDs/screen on exit.
+- Toolchain: latest Tauri needs rustc 1.92. Pinned rust-version 1.89 with
+  resolver 3 → Tauri 2.11.6, npm side pinned ~2.11. No global toolchain change.
+- MIDI ports on this machine: "Microsoft GS Wavetable Synth" and the user's
+  Bome "Maschine Mikro MK3" virtual port. No loopMIDI. Default config reports
+  "no MIDI port" until one is chosen.
+- Release exe launches (38 MB RSS). UI not yet reviewed by the user.
