@@ -51,6 +51,8 @@ pub struct Engine {
     strip: u16,
     encoder_count: i32,
     last_hit: Option<LastHit>,
+    /// LED colour test: pad N shows `base + (N-1)*4 + bright` (protocol.md 3.2 HYPOTHESIS test).
+    led_test: Option<(u8, u8)>,
 }
 
 impl Engine {
@@ -66,6 +68,7 @@ impl Engine {
             strip: 0,
             encoder_count: 0,
             last_hit: None,
+            led_test: None,
         }
     }
 
@@ -78,6 +81,11 @@ impl Engine {
         let fx = self.release_all();
         self.cfg = cfg;
         fx
+    }
+
+    /// Start/stop the LED colour test. `base` 0 or 64, `bright` 0..=3.
+    pub fn set_led_test(&mut self, t: Option<(u8, u8)>) {
+        self.led_test = t;
     }
 
     /// Bottom line of the screen, overriding hints (e.g. "NO MIDI PORT").
@@ -340,7 +348,12 @@ impl Engine {
                 }
             };
         }
-        let pads = self.perform.pad_leds(&self.cfg);
+        let mut pads = self.perform.pad_leds(&self.cfg);
+        if let Some((base, bright)) = self.led_test {
+            for (n, p) in pads.iter_mut().enumerate() {
+                *p = (base as usize + n * 4 + bright as usize).min(127) as u8;
+            }
+        }
         for idx in 0..16u8 {
             out[PAD_LED_BASE + idx as usize] = pads[pad_number(idx) as usize - 1];
         }
@@ -350,6 +363,14 @@ impl Engine {
     }
 
     pub fn display(&self) -> Framebuffer {
+        if let Some((base, bright)) = self.led_test {
+            let mut fb = Framebuffer::default();
+            fb.fill_rect(0, 0, 128, 9, true);
+            fb.text5(2, 1, "LED COLOUR TEST", 1, false);
+            fb.text5(0, 12, &format!("PAD N = {}+(N-1)*4+{}", base, bright), 1, true);
+            fb.text5(0, 24, &format!("PAD 1={} PAD 16={}", base as u32 + bright as u32, (base as u32 + 60 + bright as u32).min(127)), 1, true);
+            return fb;
+        }
         self.perform.display()
     }
 

@@ -25,6 +25,7 @@ export const api = {
   session: () => invoke<Session>("get_session"),
   perform: (cmd: PerformCmd) => invoke<void>("perform", { cmd }),
   music: () => invoke<MusicTables>("music_tables"),
+  ledTest: (base: number | null, bright = 3) => invoke<void>("led_test", { base, bright }),
 };
 
 export function onMikroEvent(cb: (e: UiEvent) => void): Promise<UnlistenFn> {

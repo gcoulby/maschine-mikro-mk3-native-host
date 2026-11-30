@@ -64,6 +64,7 @@ enum Cmd {
     PauseKeys(bool),
     TestNote,
     Perform(PerformCmd),
+    LedTest(Option<(u8, u8)>),
     Shutdown,
 }
 
@@ -114,6 +115,11 @@ impl Runtime {
     /// A command from the UI for the performance layer.
     pub fn perform(&self, c: PerformCmd) {
         let _ = self.tx.send(Cmd::Perform(c));
+    }
+
+    /// LED colour test on the pads (None = off).
+    pub fn led_test(&self, t: Option<(u8, u8)>) {
+        let _ = self.tx.send(Cmd::LedTest(t));
     }
 
     /// The current performance session.
@@ -330,6 +336,10 @@ fn engine_thread(
                     feedback_dirty = true;
                 }
                 Ok(Cmd::PauseKeys(p)) => ctx.set_keys_paused(p),
+                Ok(Cmd::LedTest(t)) => {
+                    engine.set_led_test(t);
+                    feedback_dirty = true;
+                }
                 Ok(Cmd::Perform(c)) => {
                     fx = engine.command(c);
                     feedback_dirty = true;

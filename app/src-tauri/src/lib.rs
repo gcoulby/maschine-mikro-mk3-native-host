@@ -111,6 +111,11 @@ fn music_tables() -> MusicTables {
 }
 
 #[tauri::command]
+fn led_test(s: State<AppState>, base: Option<u8>, bright: Option<u8>) {
+    s.rt.lock().led_test(base.map(|b| (b.min(64), bright.unwrap_or(3).min(3))));
+}
+
+#[tauri::command]
 fn get_session(s: State<AppState>) -> Session {
     s.rt.lock().session()
 }
@@ -157,7 +162,8 @@ pub fn run() {
             test_midi,
             get_session,
             perform,
-            music_tables
+            music_tables,
+            led_test
         ])
         .on_window_event(|window, event| {
             // While the app is in front, don't type key bindings into it.

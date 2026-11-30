@@ -1,8 +1,47 @@
+import { useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Field, NumberInput, PageHeader, Section } from "@/components/fields";
+import { api } from "@/lib/api";
 import type { Mikro } from "@/hooks/useMikro";
 import type { Config } from "@/lib/types";
 
 type LedKey = Exclude<keyof Config["leds"], "pad_levels">;
+
+function ColourTest() {
+  const [base, setBase] = useState<number | null>(null);
+  const [bright, setBright] = useState(3);
+  useEffect(() => {
+    api.ledTest(base, bright);
+  }, [base, bright]);
+  useEffect(() => () => void api.ledTest(null), []);
+  return (
+    <Section
+      title="Colour test"
+      description="Shows 16 different LED values on the pads so we can learn which value makes which colour. Note the colour of each pad, bottom-left = pad 1."
+      className="xl:col-span-2"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" variant={base === 0 ? "default" : "outline"} onClick={() => setBase(0)}>Values 0–63</Button>
+        <Button size="sm" variant={base === 64 ? "default" : "outline"} onClick={() => setBase(64)}>Values 64–127</Button>
+        <span className="ml-3 text-xs text-muted-foreground">Brightness step</span>
+        {[0, 1, 2, 3].map((b) => (
+          <Button key={b} size="sm" variant={bright === b ? "default" : "outline"} className="w-8 px-0" onClick={() => setBright(b)}>{b}</Button>
+        ))}
+        <Button size="sm" variant="ghost" className="ml-auto" onClick={() => setBase(null)} disabled={base === null}>Stop test</Button>
+      </div>
+      {base !== null && (
+        <div className="mt-4 grid max-w-sm grid-cols-4 gap-1.5">
+          {[12, 13, 14, 15, 8, 9, 10, 11, 4, 5, 6, 7, 0, 1, 2, 3].map((n) => (
+            <div key={n} className="rounded-md border p-2 text-center">
+              <div className="text-[10px] text-muted-foreground">Pad {n + 1}</div>
+              <div className="font-mono text-sm tabular-nums">{Math.min(127, base + n * 4 + bright)}</div>
+            </div>
+          ))}
+        </div>
+      )}
+    </Section>
+  );
+}
 
 export function LightsPage({ m }: { m: Mikro }) {
   const l = m.config!.leds;
@@ -55,6 +94,7 @@ export function LightsPage({ m }: { m: Mikro }) {
             </Field>
           </div>
         </Section>
+        <ColourTest />
         <Section title="About these values">
           <p className="text-xs leading-relaxed text-muted-foreground">
             Values run 0–127 and go to the hardware unchanged. How the Mikro turns them into colour and brightness hasn't been fully worked out yet
