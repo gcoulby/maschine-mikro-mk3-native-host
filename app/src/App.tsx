@@ -1,9 +1,10 @@
 import { useCallback, useState, type ComponentType, type ReactNode } from "react";
-import { ArrowUpCircle, Cable, Drum, Gauge, Grid3x3, Info, Keyboard, LayoutDashboard, Lightbulb, TriangleAlert } from "lucide-react";
+import { ArrowUpCircle, Cable, LifeBuoy, Drum, Gauge, Grid3x3, Info, Keyboard, LayoutDashboard, Lightbulb, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAppUpdate, type AppUpdate } from "@/hooks/useAppUpdate";
 import { useMikro, type Mikro } from "@/hooks/useMikro";
 import { AboutPage } from "@/pages/AboutPage";
+import { HelpPage } from "@/pages/HelpPage";
 import { LightsPage } from "@/pages/LightsPage";
 import { MappingPage, type Selection } from "@/pages/MappingPage";
 import { MidiPage } from "@/pages/MidiPage";
@@ -12,7 +13,7 @@ import { PadFeelPage } from "@/pages/PadFeelPage";
 import { PerformPage } from "@/pages/PerformPage";
 import { cn } from "@/lib/utils";
 
-export type Page = "overview" | "perform" | "mapping" | "pads" | "midi" | "lights" | "about";
+export type Page = "overview" | "perform" | "mapping" | "pads" | "midi" | "lights" | "help" | "about";
 
 const NAV: { id: Page; label: string; icon: ComponentType<{ className?: string }> }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -27,7 +28,7 @@ const PAGE_KEY = "mikro.page";
 function initialPage(): Page {
   try {
     const p = localStorage.getItem(PAGE_KEY) as Page | null;
-    if (p && (NAV.some((n) => n.id === p) || p === "about")) return p;
+    if (p && (NAV.some((n) => n.id === p) || p === "about" || p === "help")) return p;
   } catch {
     /* storage unavailable */
   }
@@ -120,6 +121,7 @@ function Sidebar({ m, page, go }: { m: Mikro; page: Page; go: (p: Page) => void 
             </div>
           )}
         </div>
+        <NavItem active={page === "help"} onClick={() => go("help")} icon={LifeBuoy} label="Help" />
         <NavItem active={page === "about"} onClick={() => go("about")} icon={Info} label="About" />
       </div>
     </aside>
@@ -197,6 +199,8 @@ export default function App() {
               <MidiPage m={m} />
             ) : page === "lights" ? (
               <LightsPage m={m} />
+            ) : page === "help" ? (
+              <HelpPage />
             ) : (
               <AboutPage m={m} upd={upd} />
             )}

@@ -18,4 +18,4 @@ Hold <kbd>SHIFT</kbd> and the screen lists these, matching the labels printed un
 
 In Pad mode 13–16 transpose the pads; in Keyboard and Chords they move the root note. The pad colour shows the transpose: green at home, warmer going up, cooler going down.
 
-![SHIFT held: the screen lists the pad functions](../../docs/screenshots/perform-shift.png)
+![The Mikro's screen while SHIFT is held, listing the pad functions](/screen-shift.webp)

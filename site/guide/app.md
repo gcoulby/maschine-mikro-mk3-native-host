@@ -26,6 +26,12 @@ Velocity curve and range, hit thresholds and polyphonic aftertouch, with a live 
 
 ![Pad feel](../../docs/screenshots/pads.png)
 
+## Help
+
+Links into this manual, a SHIFT + pads reference, common fixes, release notes and a link to report a problem. Links open in your browser.
+
+![Help](../../docs/screenshots/help.png)
+
 ## About and updates
 
 Version, a **Check for updates** button and the settings file location. Updates are signed and install with one click; the update check is the app’s only network connection, and there is no telemetry.

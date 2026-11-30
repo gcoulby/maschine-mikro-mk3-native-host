@@ -137,7 +137,7 @@ fn main() {
 
     // Overview / settings pages: idle, Pad mode.
     let d = Demo::new(&cfg);
-    for page in ["overview", "pads", "midi", "lights", "about"] {
+    for page in ["overview", "pads", "midi", "lights", "help", "about"] {
         add(page, d.state(page, json!({})));
     }
 

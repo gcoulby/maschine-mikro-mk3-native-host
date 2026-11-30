@@ -16,4 +16,8 @@ Each group has its own colour, set on the **Lights** page. Transposing changes t
 
 A lit button is the active mode; dim means available. <kbd>TAP</kbd> blinks with the beat only while the metronome is on.
 
+The pads can show 17 colours at four brightness levels. The Lights page has a colour test that lights the pads like this:
+
+![The Mikro's pads lit in sixteen different colours by the colour test](/pads-lit.webp)
+
 ![Lights page](../../docs/screenshots/lights.png)

@@ -1,7 +1,27 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Main window: core events and commands, plus the updater (GitHub releases only). No shell.",
-  "windows": ["main"],
-  "permissions": ["core:default", "updater:default", "process:allow-restart"]
+  "description": "Main window: core events and commands, the updater (GitHub releases only), and opening the manual and GitHub in the browser. No shell.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "updater:default",
+    "process:allow-restart",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://gcoulby.github.io/*"
+        },
+        {
+          "url": "https://github.com/gcoulby/*"
+        },
+        {
+          "url": "https://www.tobias-erichsen.de/*"
+        }
+      ]
+    }
+  ]
 }

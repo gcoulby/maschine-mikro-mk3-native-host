@@ -44,3 +44,10 @@
 
 /* The controls page uses the full width for the panel drawing. */
 .wide-page .VPDoc .container, .wide-page .VPDoc .content-container { max-width: 1180px !important; }
+
+/* Photo strip on the home page */
+.photo-row { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: 48px auto 32px; max-width: 1152px; padding: 0 24px; }
+.photo-row figure { margin: 0; }
+.photo-row img { width: 100%; aspect-ratio: 4 / 5; object-fit: cover; border-radius: 14px; }
+.photo-row figcaption { font-size: 14px; color: var(--vp-c-text-2); margin-top: 6px; }
+.VPHero .image-src { max-width: 100%; max-height: 360px; border-radius: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.35); }

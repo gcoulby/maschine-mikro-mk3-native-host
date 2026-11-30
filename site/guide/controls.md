@@ -9,6 +9,12 @@ Click any control to see what it does. Turn on **Hold SHIFT** to see each pad’
 
 <ControlMap />
 
+## The screen
+
+The 128×32 screen shows the current mode and the setting the encoder edits, with the group, pattern, metronome, transport and tempo along the top.
+
+![The Mikro's screen in Pad mode: PADS, +0, PAD TRANSPOSE, with A1, stop and tempo 68 along the top](/screen-pads.webp)
+
 ## Encoder and arrows
 
 Turn the encoder to change the setting on the screen. <kbd>◀</kbd> <kbd>▶</kbd> move between settings. Hold <kbd>SHIFT</kbd> while turning for fine steps. Hold <kbd>VOLUME</kbd>, <kbd>SWING</kbd> or <kbd>TEMPO</kbd> and turn for a quick edit.
