@@ -1,0 +1,17 @@
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { Config, Controls, StatusInfo, UiEvent } from "./types";
+
+export const api = {
+  status: () => invoke<StatusInfo>("get_status"),
+  config: () => invoke<Config>("get_config"),
+  defaultConfig: () => invoke<Config>("default_config"),
+  saveConfig: (config: Config) => invoke<{ config: Config; warnings: string[] }>("save_config", { config }),
+  midiPorts: () => invoke<string[]>("list_midi_ports"),
+  checkKeys: (combo: string) => invoke<void>("check_keys", { combo }),
+  controls: () => invoke<Controls>("controls"),
+};
+
+export function onMikroEvent(cb: (e: UiEvent) => void): Promise<UnlistenFn> {
+  return listen<UiEvent>("mikro", (e) => cb(e.payload));
+}
