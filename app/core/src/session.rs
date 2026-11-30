@@ -168,6 +168,9 @@ pub struct Session {
     pub follow: bool,
     pub step_grid: usize,
     pub step_page: u8,
+    /// Step mode: a new step is selected so the encoder edits its note.
+    /// Off: tapping a pad only adds or removes the step.
+    pub step_edit: bool,
     /// Main volume (CC 7) last sent with the VOLUME quick edit.
     pub volume: u8,
     /// Control mode (PLUG-IN) values: bank 0 = parameters, bank 1 = macros.
@@ -207,6 +210,7 @@ impl Default for Session {
             follow: true,
             step_grid: 1,
             step_page: 0,
+            step_edit: true,
             volume: 100,
             controls: [[64; 8]; 2],
             humanize: 30,

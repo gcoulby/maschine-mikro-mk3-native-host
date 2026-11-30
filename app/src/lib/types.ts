@@ -101,6 +101,7 @@ export interface Session {
   follow: boolean;
   step_grid: number;
   step_page: number;
+  step_edit: boolean;
   volume: number;
   controls: number[][];
   humanize: number;
@@ -151,6 +152,7 @@ export type PerformCmd =
   | { cmd: "set_strip"; value: StripFn }
   | { cmd: "set_metronome"; value: boolean }
   | { cmd: "set_follow"; value: boolean }
+  | { cmd: "set_step_edit"; value: boolean }
   | { cmd: "set_grid"; value: number }
   | { cmd: "set_length"; value: number }
   | { cmd: "set_transpose"; value: number }

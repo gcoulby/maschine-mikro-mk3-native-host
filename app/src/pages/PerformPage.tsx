@@ -343,7 +343,11 @@ function StepGrid({ m, s, t }: { m: Mikro; s: Session; t: PerformView | null }) 
   return (
     <Section
       title={`Pattern ${g.pattern + 1} · group ${GROUPS[s.group]}`}
-      description="Click to toggle steps. On the Mikro: tap a step, then turn the encoder to set its note; LEFT/RIGHT for velocity, position, length."
+      description={
+        s.step_edit
+          ? "Click to toggle steps. On the Mikro: tap a step, then turn the encoder to set its note; LEFT/RIGHT for velocity, position, length."
+          : "Click to toggle steps. On the Mikro, tapping a pad adds or removes a step. Turn on Note edit to set each step's note with the encoder."
+      }
       action={
         <div className="flex items-center gap-1.5">
           <Select value={String(pat.length / BAR)} onValueChange={(v) => m.perform({ cmd: "set_length", value: Number(v) })}>
@@ -362,6 +366,15 @@ function StepGrid({ m, s, t }: { m: Mikro; s: Session; t: PerformView | null }) 
               ))}
             </SelectContent>
           </Select>
+          <Button
+            size="sm"
+            variant={s.step_edit ? "default" : "outline"}
+            className="h-8 text-xs"
+            title="On: a new step is selected and the encoder edits its note. Off: tapping only adds/removes steps."
+            onClick={() => m.perform({ cmd: "set_step_edit", value: !s.step_edit })}
+          >
+            Note edit {s.step_edit ? "on" : "off"}
+          </Button>
           <Button size="icon" variant="outline" className="size-8" title="Undo (SHIFT + pad 1)" onClick={() => m.perform({ cmd: "undo" })}><Undo2 className="size-3.5" /></Button>
           <Button size="icon" variant="outline" className="size-8" title="Redo (SHIFT + pad 2)" onClick={() => m.perform({ cmd: "redo" })}><Redo2 className="size-3.5" /></Button>
           <Button size="icon" variant="outline" className="size-8" title="Clear pattern" onClick={() => m.perform({ cmd: "clear_pattern" })}><Eraser className="size-3.5" /></Button>

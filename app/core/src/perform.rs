@@ -80,6 +80,7 @@ enum Param {
     Page,
     Length,
     Grid,
+    StepEdit,
     Rate,
     Arp,
     Control(usize),
@@ -171,6 +172,7 @@ pub enum PerformCmd {
     SetStrip(StripFn),
     SetMetronome(bool),
     SetFollow(bool),
+    SetStepEdit(bool),
     SetGrid(usize),
     SetLength(u32),
     SetTranspose(i8),
@@ -1057,7 +1059,7 @@ impl Perform {
         p.events.retain(|e| !(e.sound == sound && e.tick >= tick && e.tick < tick + grid));
         if p.events.len() == before {
             p.events.push(Event { tick, len: grid, sound, note: None, vel, keys: false });
-            self.step_sel = Some(tick);
+            self.step_sel = self.s.step_edit.then_some(tick);
         } else if self.step_sel == Some(tick) {
             self.step_sel = None;
         }
@@ -1846,7 +1848,7 @@ impl Perform {
                     vec![Root, ChordMode, ChordType, Position, FixedVel, Rate, Arp]
                 }
             }
-            PadMode::Step => vec![Page, Length, Grid, FixedVel],
+            PadMode::Step => vec![Page, Length, Grid, StepEdit, FixedVel],
         }
     }
 
@@ -1906,6 +1908,12 @@ impl Perform {
                 let i = ARP_TYPES.iter().position(|a| *a == s.arp_type).unwrap_or(0) as i32;
                 s.arp_type = ARP_TYPES[(i + d).rem_euclid(ARP_TYPES.len() as i32) as usize];
             }
+            Param::StepEdit => {
+                s.step_edit = d > 0;
+                if !s.step_edit {
+                    self.step_sel = None;
+                }
+            }
             Param::Humanize => s.humanize = (s.humanize as i32 + d * 2).clamp(0, 100) as u8,
             Param::Random => s.random = (s.random as i32 + d * 2).clamp(0, 100) as u8,
             Param::Control(_) | Param::EvPos | Param::EvTune | Param::EvVel | Param::EvLen => {}
@@ -1916,6 +1924,7 @@ impl Perform {
         let s = &self.s;
         match p {
             Param::Transpose => (format!("{:+}", s.pad_transpose), "PAD TRANSPOSE".into()),
+            Param::StepEdit => (if s.step_edit { "ON" } else { "OFF" }.into(), "STEP NOTE EDIT".into()),
             Param::FixedVel => (s.fixed_velocity.to_string(), format!("FIXED VEL {}", if s.fixed_vel { "ON" } else { "OFF" })),
             Param::Root => (note_name(s.root), "ROOT NOTE".into()),
             Param::Scale => (SCALES[s.scale].short.into(), "SCALE".into()),
@@ -1985,6 +1994,12 @@ impl Perform {
             }
             PerformCmd::SetMetronome(v) => s.metronome = v,
             PerformCmd::SetFollow(v) => s.follow = v,
+            PerformCmd::SetStepEdit(v) => {
+                s.step_edit = v;
+                if !v {
+                    self.step_sel = None;
+                }
+            }
             PerformCmd::SetGrid(v) => {
                 s.step_grid = v.min(GRIDS.len() - 1);
                 s.step_page = 0;
@@ -2384,8 +2399,6 @@ impl Perform {
                             (gc, Lv::Off)
                         } else if play_step == Some(step) {
                             (C_WHITE, Lv::Bright)
-                        } else if self.step_sel == Some(tick) && self.editing_step() {
-                            (C_WHITE, Lv::Mid)
                         } else if pat.events.iter().any(|e| e.sound == sel && e.tick >= tick && e.tick < tick + grid) {
                             (gc, Lv::Bright)
                         } else if step % 4 == 0 {
@@ -2833,6 +2846,33 @@ mod tests {
         p.button(&c, "right", true, t0, &mut fx);
         p.encoder(&c, -5, &mut fx);
         assert_eq!(p.s.current().events[0].vel, 90);
+    }
+
+    #[test]
+    fn step_edit_off_taps_only_toggle_and_steps_light_in_group_colour() {
+        let (mut p, c) = p();
+        press(&mut p, &c, "step");
+        p.command(&c, PerformCmd::SetStepEdit(false));
+        let mut fx = vec![];
+        p.pad_down(&c, 4, 100, &mut fx);
+        p.pad_up(4, &mut fx);
+        assert_eq!(p.s.current().events.len(), 1);
+        assert!(!p.editing_step());
+        // encoder goes to the Step pages, not the step's note
+        p.encoder(&c, 3, &mut fx);
+        assert_eq!(p.s.current().events[0].note, None);
+        // the new step lights bright in group A's colour (with edit on too)
+        let lit = Perform::pv(&c, c.leds.group_colours[0], Lv::Bright);
+        assert_eq!(p.pad_leds(&c)[4], lit);
+        p.command(&c, PerformCmd::SetStepEdit(true));
+        p.pad_down(&c, 5, 100, &mut fx);
+        p.pad_up(5, &mut fx);
+        assert!(p.editing_step());
+        assert_eq!(p.pad_leds(&c)[5], lit);
+        // tapping it again removes it
+        p.pad_down(&c, 5, 100, &mut fx);
+        p.pad_up(5, &mut fx);
+        assert_eq!(p.s.current().events.len(), 1);
     }
 
     #[test]
