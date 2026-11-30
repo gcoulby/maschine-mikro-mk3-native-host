@@ -1,0 +1,23 @@
+# NI binaries / installers / extracted resources: never commit (CLAUDE.md)
+vendor-local/
+
+# Python / build
+.venv/
+__pycache__/
+*.pyc
+target/
+node_modules/
+
+# Generated: rebuild with `bash tools/regen_derived.sh`
+derived/
+
+# Full-bus USBPcap captures: contain traffic from every device on the root hub
+# (keyboards etc.). Kept locally as raw evidence. Committed Mikro-only copies
+# live in captures/usb-mikro/ (tools/filter_pcap.py).
+captures/usb/*.pcapng
+
+# Contains the device-unique feature 0xD9 string (out of scope, private)
+captures/hidlogs/idle_ni_service_running_20261130_090555.log
+
+# Stop-flag files used by the background scripts
+STOP
