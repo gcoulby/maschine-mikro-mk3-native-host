@@ -2352,9 +2352,9 @@ impl Perform {
                         } else if held(i) || self.flashing_sound(i, now) {
                             (c, Lv::Bright)
                         } else if i as u8 == g.selected_sound {
+                            // Only the selected sound stays lit; sounds with notes
+                            // light when the sequencer plays them (flashing_sound).
                             (c, Lv::Mid)
-                        } else if pat.events.iter().any(|e| e.sound == i as u8) {
-                            (c, Lv::Dim)
                         } else {
                             (c, Lv::Off)
                         };
@@ -2873,6 +2873,20 @@ mod tests {
         p.pad_down(&c, 5, 100, &mut fx);
         p.pad_up(5, &mut fx);
         assert_eq!(p.s.current().events.len(), 1);
+    }
+
+    #[test]
+    fn pad_mode_only_selected_pad_stays_lit() {
+        let (mut p, c) = p();
+        // pad 1 has notes in the pattern (e.g. from Step mode)
+        p.s.current_mut().events.push(Event { tick: 0, len: 24, sound: 0, note: None, vel: 100, keys: false });
+        let mut fx = vec![];
+        p.pad_down(&c, 4, 100, &mut fx);
+        p.pad_up(4, &mut fx);
+        let leds = p.pad_leds(&c);
+        assert_eq!(leds[0], 0, "pad 1 goes dark once another pad is selected");
+        assert_ne!(leds[4], 0, "the pad just played is the selected one");
+        assert_eq!(leds.iter().filter(|v| **v != 0).count(), 1);
     }
 
     #[test]
