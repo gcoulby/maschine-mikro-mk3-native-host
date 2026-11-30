@@ -6,7 +6,7 @@ Slides: https://claude.ai/artifact/G8DxUvJ129RqeR9G77zxzQ (private until shared)
 
 Lines in [brackets] are shots to film, not words to say.
 
-About 1941 spoken words, roughly 12.9 minutes at a relaxed pace.
+About 2012 spoken words, roughly 13.4 minutes at a relaxed pace.
 
 ## 1. The Maschine Mikro MK3, without Maschine
 
@@ -16,7 +16,11 @@ This is a Maschine Mikro MK3. Normally it only really works with Native Instrume
 
 So I reverse engineered how it talks to the computer and built a small app that drives it directly. In this video I’ll show you everything it does, how to set it up, and a bit about how it works underneath.
 
-## 2. Great hardware, one piece of software
+## 2. This video is AI generated
+
+Before we go any further, a quick heads up. This video is AI generated. If you have a problem with that, this is the point to stop watching, no hard feelings. If you're happy to carry on, let's get into it.
+
+## 3. Great hardware, one piece of software
 
 Here’s the problem. The Mikro is lovely hardware: sixteen pressure-sensitive pads, a screen, a touch strip, an encoder, about forty buttons. But almost all of that only comes alive inside Maschine.
 
@@ -24,7 +28,7 @@ It does have a MIDI mode, but in MIDI mode it’s basically a box of notes and C
 
 I wanted that workflow driving VCV Rack, my DAW, my hardware synths. So that’s what this app does.
 
-## 3. A layer that brings the Maschine feel to any app
+## 4. A layer that brings the Maschine feel to any app
 
 So what is it? It’s a small Windows app that opens the Mikro in its native mode, the same way Native Instruments’ own software does, but without any NI software running and without swapping drivers.
 
@@ -32,7 +36,9 @@ On top of that it rebuilds the Maschine workflow: the four pad modes, a sequence
 
 Everything comes out as MIDI: notes, CCs, pitch bend and MIDI clock. So anything that takes MIDI can be on the other end. And any button can send a keyboard shortcut instead, if you’d rather use it to drive your DAW.
 
-## 4. Four steps
+One thing worth saying up front: the firmware on the Mikro stays intact. Nothing gets flashed or modified, so you can close the app and go straight back to Maschine.
+
+## 5. Four steps
 
 Setup takes a couple of minutes. Grab the installer from the GitHub releases page, link in the description, and run it.
 
@@ -44,7 +50,7 @@ The Overview page walks you through all of this. Each step goes green when it’
 
 [Show: pressing Test note, VCV’s MIDI-CV module lighting up.]
 
-## 5. The hardware, mirrored
+## 6. The hardware, mirrored
 
 The Perform page is where the Maschine side lives, and everything on it is also on the hardware.
 
@@ -54,7 +60,7 @@ Top right is a live mirror of the Mikro’s screen, so you can see exactly what 
 
 The big grid is the current pattern: sixteen rows for the sixteen pads, a column per step, and the orange playhead running across. You can click steps here, or play them in from the pads. Let’s look at the pad modes.
 
-## 6. Pads, Keyboard, Chords
+## 7. Pads, Keyboard, Chords
 
 There are four pad modes, on the four buttons above the pads, just like Maschine.
 
@@ -68,7 +74,7 @@ Chords mode puts a chord on every pad. In Harmonizer mode the chords follow the 
 
 Keyboard and chord notes go out on their own channel by default, separate from the drums, so you can point them at a different instrument.
 
-## 7. A step sequencer on the pads
+## 8. A step sequencer on the pads
 
 Step mode is my favourite. The sixteen pads become sixteen steps of the selected sound, with a running light showing the playhead.
 
@@ -80,7 +86,7 @@ Patterns can be up to eight bars long. The encoder pages through them, and FOLLO
 
 [Show: building a beat in step mode, then tuning one step.]
 
-## 8. What the pad labels say
+## 9. What the pad labels say
 
 The Mikro has little labels under each pad, and those are the SHIFT functions. They work here too.
 
@@ -90,7 +96,7 @@ Whatever you do, the screen tells you: plus twelve, pad transpose, or undo. The 
 
 [Show: SHIFT + pad 16 twice, pads going from green to orange.]
 
-## 9. Build a whole track
+## 10. Build a whole track
 
 Scroll down and you get the bigger picture. There are eight groups, A to H, and each one is like its own instrument, with sixteen patterns and its own MIDI channel. So group A might be drums, B a bass line, C chords, all playing at once. Hold GROUP on the hardware and tap a pad to switch.
 
@@ -100,7 +106,7 @@ Control mode, on the PLUG-IN button, turns the encoder into eight CC knobs plus 
 
 And Variation humanises a sound’s timing and velocity, or fills it with random hits, which is great for hi-hats.
 
-## 10. Every control, your way
+## 11. Every control, your way
 
 The Mapping page is a map of the whole controller. Every button shows what it does. The little diamond means it’s doing its Maschine job.
 
@@ -110,7 +116,7 @@ For pads you set the note each one sends. The labels show what the pad plays rig
 
 One nice detail: while this window is in front, key shortcuts are paused, so you can’t accidentally type into the app while you’re setting it up.
 
-## 11. Tune how hard is hard
+## 12. Tune how hard is hard
 
 The pads report raw pressure, and raw pressure doesn’t feel right out of the box. Pad feel is where you fix that.
 
@@ -118,7 +124,7 @@ You get a velocity curve, so you can make soft playing more expressive or make i
 
 You can also turn on polyphonic aftertouch, so pressing harder on a held pad sends pressure, which is great for modulation in VCV.
 
-## 12. Routing that fits your setup
+## 13. Routing that fits your setup
 
 The MIDI page is where you pick the output port and decide how channels work.
 
@@ -128,7 +134,7 @@ If you’d rather, you can give each pad its own channel, which is handy for VCV
 
 You can turn MIDI clock and start and stop on or off, set which note the metronome plays, and choose the CC numbers that control mode sends.
 
-## 13. Colour that means something
+## 14. Colour that means something
 
 Lights. Each group has its own colour, so you always know which group the pads are showing, and you can change them here.
 
@@ -136,7 +142,7 @@ Pads only light up when they mean something: the selected sound, sounds that hav
 
 There’s also a colour test, which I used to work out how the Mikro’s colours are encoded. More on that in a second.
 
-## 14. Reverse engineered, carefully
+## 15. Reverse engineered, carefully
 
 A quick word on how this works, because it’s the part I find most interesting.
 
@@ -148,7 +154,7 @@ It’s all written up in a protocol document in the repo, with the captures as e
 
 And it’s safe. The app only ever sends two kinds of message to the device: lights and screen. It never writes to firmware, and it doesn’t touch NI’s licensing at all.
 
-## 15. Free, open, and it updates itself
+## 16. Free, open, and it updates itself
 
 The app is free and open source. When I release a new version it shows a banner, and one click updates it and restarts. Updates are signed, so the app only installs builds that really came from me.
 
@@ -156,7 +162,7 @@ There’s no telemetry. The update check is the only time it goes online.
 
 Your settings live in a plain text file, so you can back them up, share them or edit them by hand. The app picks up changes the moment you save. Your patterns and scenes are saved too, so everything is still there next time.
 
-## 16. github.com/gcoulby/ maschine-mikro-mk3-native-host
+## 17. github.com/gcoulby/ maschine-mikro-mk3-native-host
 
 That’s the Mikro MK3 Host. The link’s in the description. Grab the installer from the Releases page and you can be playing in VCV in a couple of minutes.
 
