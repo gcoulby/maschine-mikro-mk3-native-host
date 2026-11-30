@@ -1,67 +1,141 @@
-import { AlertTriangle, Cable, Keyboard, Music2, Save, Undo2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ControlsPanel } from "@/components/ControlsPanel";
-import { LiveView } from "@/components/LiveView";
-import { PadsPanel } from "@/components/PadsPanel";
-import { SettingsPanel } from "@/components/SettingsPanel";
-import { StripEncoderPanel } from "@/components/StripEncoderPanel";
-import { useMikro } from "@/hooks/useMikro";
-import type { StatusInfo } from "@/lib/types";
+import { useCallback, useState, type ComponentType, type ReactNode } from "react";
+import { Cable, Gauge, Grid3x3, Info, Keyboard, LayoutDashboard, Lightbulb, TriangleAlert } from "lucide-react";
+import { useMikro, type Mikro } from "@/hooks/useMikro";
+import { AboutPage } from "@/pages/AboutPage";
+import { LightsPage } from "@/pages/LightsPage";
+import { MappingPage, type Selection } from "@/pages/MappingPage";
+import { MidiPage } from "@/pages/MidiPage";
+import { OverviewPage } from "@/pages/OverviewPage";
+import { PadFeelPage } from "@/pages/PadFeelPage";
 import { cn } from "@/lib/utils";
 
-function DeviceBadge({ status }: { status: StatusInfo | null }) {
-  const d = status?.device;
-  const [text, tone] =
-    d?.state === "connected"
-      ? ["Mikro MK3 connected", "bg-emerald-500"]
-      : d?.state === "busy"
-        ? ["Mikro MK3 busy", "bg-amber-500"]
-        : ["Waiting for Mikro MK3", "bg-muted-foreground/50"];
+export type Page = "overview" | "mapping" | "pads" | "midi" | "lights" | "about";
+
+const NAV: { id: Page; label: string; icon: ComponentType<{ className?: string }> }[] = [
+  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "mapping", label: "Mapping", icon: Grid3x3 },
+  { id: "pads", label: "Pad feel", icon: Gauge },
+  { id: "midi", label: "MIDI", icon: Cable },
+  { id: "lights", label: "Lights", icon: Lightbulb },
+];
+
+const PAGE_KEY = "mikro.page";
+function initialPage(): Page {
+  try {
+    const p = localStorage.getItem(PAGE_KEY) as Page | null;
+    if (p && (NAV.some((n) => n.id === p) || p === "about")) return p;
+  } catch {
+    /* storage unavailable */
+  }
+  return "overview";
+}
+
+function Logo() {
   return (
-    <Badge variant="outline" className="gap-1.5 font-normal" title={d?.state === "busy" ? d.error : undefined}>
-      <span className={cn("size-2 rounded-full", tone)} />
-      {text}
-    </Badge>
+    <div className="grid size-7 grid-cols-2 gap-0.5 rounded-md bg-foreground p-1">
+      {[1, 0, 0, 1].map((on, i) => (
+        <span key={i} className={cn("rounded-[2px]", on ? "bg-background" : "bg-background/30")} />
+      ))}
+    </div>
   );
 }
 
-function MidiBadge({ status }: { status: StatusInfo | null }) {
-  const ok = !!status?.midi_port;
+function NavItem({ active, onClick, icon: Icon, label, alert }: {
+  active: boolean;
+  onClick: () => void;
+  icon: ComponentType<{ className?: string }>;
+  label: string;
+  alert?: boolean;
+}) {
   return (
-    <Badge variant="outline" className="max-w-[260px] gap-1.5 font-normal" title={status?.midi_error ?? status?.midi_port ?? ""}>
-      <Music2 className={cn("size-3", ok ? "text-foreground" : "text-muted-foreground")} />
-      <span className="truncate">{ok ? status!.midi_port : "No MIDI port"}</span>
-    </Badge>
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-sm transition-colors",
+        active ? "bg-sidebar-accent font-medium text-sidebar-accent-foreground" : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-foreground",
+      )}
+    >
+      <Icon className="size-4" />
+      <span className="flex-1 text-left">{label}</span>
+      {alert && <span className="size-1.5 rounded-full bg-amber-500" />}
+    </button>
   );
 }
 
-function Notices({ m }: { m: ReturnType<typeof useMikro> }) {
+function StatusLine({ ok, warn, children, title }: { ok: boolean; warn?: boolean; children: ReactNode; title?: string }) {
+  return (
+    <div className="flex min-w-0 items-center gap-2" title={title}>
+      <span className={cn("size-1.5 shrink-0 rounded-full", ok ? "bg-emerald-500" : warn ? "bg-amber-500" : "bg-muted-foreground/40")} />
+      <span className="truncate">{children}</span>
+    </div>
+  );
+}
+
+function Sidebar({ m, page, go }: { m: Mikro; page: Page; go: (p: Page) => void }) {
   const s = m.status;
-  const items: { tone: "warn" | "info"; text: string }[] = [];
-  if (s?.device.state === "busy")
-    items.push({ tone: "warn", text: `The Mikro is present but couldn't be opened: ${s.device.error}. Another program may have it exclusively.` });
-  if (s?.ni_apps.length)
-    items.push({ tone: "warn", text: `${s.ni_apps.join(", ")} is running and will overwrite the Mikro's lights and screen. Close it to use this app.` });
-  if (s && !s.midi_port && m.draft?.midi.port)
-    items.push({ tone: "info", text: `MIDI: ${s.midi_error ?? "not connected"}. Pick a port under Settings.` });
-  for (const w of s?.config_warnings ?? []) items.push({ tone: "info", text: `Config: ${w}` });
-  if (m.diskChanged) items.push({ tone: "info", text: "The config file changed on disk while you had unsaved edits. Save to overwrite it, or Discard to load it." });
-  if (m.saveError) items.push({ tone: "warn", text: `Save failed: ${m.saveError}` });
+  const dev = s?.device;
+  const setupIncomplete = dev?.state !== "connected" || !!s?.ni_apps.length || !s?.midi_port;
+  return (
+    <aside className="flex w-52 shrink-0 flex-col border-r bg-sidebar">
+      <div className="flex items-center gap-2.5 px-4 pt-4 pb-5">
+        <Logo />
+        <div className="leading-tight">
+          <div className="text-sm font-semibold">Mikro MK3</div>
+          <div className="text-[11px] text-muted-foreground">Host</div>
+        </div>
+      </div>
+      <nav className="grid gap-0.5 px-2">
+        {NAV.map((n) => (
+          <NavItem
+            key={n.id}
+            active={page === n.id}
+            onClick={() => go(n.id)}
+            icon={n.icon}
+            label={n.label}
+            alert={(n.id === "overview" && setupIncomplete && page !== "overview") || (n.id === "midi" && !s?.midi_port)}
+          />
+        ))}
+      </nav>
+
+      <div className="mt-auto grid gap-3 px-2 pb-3">
+        <div className="grid gap-1.5 rounded-md border bg-background/50 px-2.5 py-2 text-[11px] text-muted-foreground">
+          <StatusLine ok={dev?.state === "connected"} warn={dev?.state === "busy"} title={dev?.state === "busy" ? dev.error : undefined}>
+            {dev?.state === "connected" ? "Mikro connected" : dev?.state === "busy" ? "Mikro busy" : "Waiting for Mikro"}
+          </StatusLine>
+          <StatusLine ok={!!s?.midi_port} warn={!s?.midi_port && !!m.config?.midi.port} title={s?.midi_error ?? undefined}>
+            {s?.midi_port ? `MIDI → ${s.midi_port}` : "No MIDI output"}
+          </StatusLine>
+          <StatusLine ok={m.saveState === "saved"} warn={m.saveState === "error"} title={m.saveError ?? undefined}>
+            {m.saveState === "saved" ? "Changes saved" : m.saveState === "pending" ? "Saving…" : "Couldn't save"}
+          </StatusLine>
+          {s?.keys_paused && (
+            <div className="flex items-start gap-2 border-t pt-1.5" title="So pressing a bound button selects it here instead of typing into this window. MIDI still flows.">
+              <Keyboard className="mt-px size-3 shrink-0" />
+              <span>Key output paused while this window is in front</span>
+            </div>
+          )}
+        </div>
+        <NavItem active={page === "about"} onClick={() => go("about")} icon={Info} label="About" />
+      </div>
+    </aside>
+  );
+}
+
+/** Problems worth interrupting any page for. */
+function Banner({ m }: { m: Mikro }) {
+  const s = m.status;
+  const items: string[] = [];
+  if (s?.ni_apps.length) items.push(`${s.ni_apps.join(", ")} is running and will overwrite the Mikro's lights and screen. Close it to use this app.`);
+  if (s?.device.state === "busy") items.push(`The Mikro was found but couldn't be opened: ${s.device.error}`);
+  if (m.saveError) items.push(`Settings couldn't be saved: ${m.saveError}`);
   if (!items.length) return null;
   return (
-    <div className="grid gap-2">
-      {items.map((n, i) => (
-        <div
-          key={i}
-          className={cn(
-            "flex items-start gap-2 rounded-md border px-3 py-2 text-xs",
-            n.tone === "warn" ? "border-amber-500/40 bg-amber-500/10" : "bg-muted/40",
-          )}
-        >
-          <AlertTriangle className={cn("mt-0.5 size-3.5 shrink-0", n.tone === "warn" ? "text-amber-600" : "text-muted-foreground")} />
-          <span>{n.text}</span>
+    <div className="grid gap-2 border-b border-amber-500/30 bg-amber-500/10 px-6 py-2">
+      {items.map((t, i) => (
+        <div key={i} className="flex items-start gap-2 text-xs">
+          <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+          <span>{t}</span>
         </div>
       ))}
     </div>
@@ -70,61 +144,42 @@ function Notices({ m }: { m: ReturnType<typeof useMikro> }) {
 
 export default function App() {
   const m = useMikro();
+  const [page, setPage] = useState<Page>(initialPage);
+  const [selected, setSelected] = useState<Selection | null>(null);
+  const go = useCallback((p: Page) => {
+    setPage(p);
+    try {
+      localStorage.setItem(PAGE_KEY, p);
+    } catch {
+      /* storage unavailable */
+    }
+  }, []);
 
   return (
-    <div className="flex h-screen flex-col bg-background text-foreground">
-      <header className="flex items-center gap-3 border-b px-5 py-3">
-        <div className="flex items-center gap-2">
-          <div className="grid size-7 grid-cols-2 gap-0.5 rounded-md bg-foreground p-1">
-            {[1, 0, 0, 1].map((on, i) => (
-              <span key={i} className={cn("rounded-[2px]", on ? "bg-background" : "bg-background/30")} />
-            ))}
+    <div className="flex h-screen bg-background text-foreground">
+      <Sidebar m={m} page={page} go={go} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Banner m={m} />
+        <main className="min-h-0 flex-1 overflow-y-auto">
+          <div className="mx-auto max-w-6xl px-6 py-5">
+            {!m.config ? (
+              <div className="grid h-64 place-items-center text-sm text-muted-foreground">Loading…</div>
+            ) : page === "overview" ? (
+              <OverviewPage m={m} go={go} />
+            ) : page === "mapping" ? (
+              <MappingPage m={m} selected={selected} onSelect={setSelected} />
+            ) : page === "pads" ? (
+              <PadFeelPage m={m} />
+            ) : page === "midi" ? (
+              <MidiPage m={m} />
+            ) : page === "lights" ? (
+              <LightsPage m={m} />
+            ) : (
+              <AboutPage m={m} />
+            )}
           </div>
-          <div className="leading-tight">
-            <div className="text-sm font-semibold">Mikro MK3</div>
-            <div className="text-[11px] text-muted-foreground">native mode · no NI software required</div>
-          </div>
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          <DeviceBadge status={m.status} />
-          <MidiBadge status={m.status} />
-        </div>
-      </header>
-
-      {!m.draft ? (
-        <div className="grid flex-1 place-items-center text-sm text-muted-foreground">Loading…</div>
-      ) : (
-        <Tabs defaultValue="live" className="flex min-h-0 flex-1 flex-col gap-0">
-          <div className="flex items-center gap-3 border-b px-5 py-2">
-            <TabsList>
-              <TabsTrigger value="live"><Cable className="size-3.5" /> Live</TabsTrigger>
-              <TabsTrigger value="pads">Pads</TabsTrigger>
-              <TabsTrigger value="controls"><Keyboard className="size-3.5" /> Controls</TabsTrigger>
-              <TabsTrigger value="strip">Strip & encoder</TabsTrigger>
-              <TabsTrigger value="settings">Settings</TabsTrigger>
-            </TabsList>
-            <div className={cn("ml-auto flex items-center gap-2 transition-opacity", m.dirty ? "opacity-100" : "pointer-events-none opacity-0")}>
-              <span className="text-xs text-muted-foreground">Unsaved changes</span>
-              <Button variant="ghost" size="sm" onClick={m.discard}>
-                <Undo2 className="size-3.5" /> Discard
-              </Button>
-              <Button size="sm" onClick={m.save}>
-                <Save className="size-3.5" /> Save
-              </Button>
-            </div>
-          </div>
-          <main className="min-h-0 flex-1 overflow-y-auto">
-            <div className="mx-auto grid max-w-6xl gap-4 p-5">
-              <Notices m={m} />
-              <TabsContent value="live"><LiveView m={m} /></TabsContent>
-              <TabsContent value="pads"><PadsPanel m={m} /></TabsContent>
-              <TabsContent value="controls"><ControlsPanel m={m} /></TabsContent>
-              <TabsContent value="strip"><StripEncoderPanel m={m} /></TabsContent>
-              <TabsContent value="settings"><SettingsPanel m={m} /></TabsContent>
-            </div>
-          </main>
-        </Tabs>
-      )}
+        </main>
+      </div>
     </div>
   );
 }

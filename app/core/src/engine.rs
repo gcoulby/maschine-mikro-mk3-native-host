@@ -16,6 +16,15 @@ pub enum Effect {
     Log(String),
 }
 
+/// The last pad hit: pad number (1..16), raw peak pressure, MIDI velocity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct LastHit {
+    pub pad: u8,
+    pub peak: u16,
+    pub velocity: u8,
+    pub note: u8,
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 enum PadPhase {
     #[default]
@@ -36,6 +45,8 @@ pub struct Engine {
     strip: u16,
     encoder_count: i32,
     last_action: String,
+    /// Most recent pad hit, for tuning in the UI.
+    last_hit: Option<LastHit>,
     status_line: String,
     warning: Option<String>,
 }
@@ -52,6 +63,7 @@ impl Engine {
             strip: 0,
             encoder_count: 0,
             last_action: "READY".into(),
+            last_hit: None,
             status_line: String::new(),
             warning: None,
         }
@@ -290,6 +302,7 @@ impl Engine {
         fx.push(Effect::Midi(vec![0x90 | self.ch(), note, velocity]));
         self.pad_phase[i] = PadPhase::Held { note, velocity, last_at: 0 };
         self.last_action = format!("PAD {number} > NOTE {note} V{velocity}");
+        self.last_hit = Some(LastHit { pad: number, peak, velocity, note });
     }
 
     fn note_off(&mut self, i: usize, fx: &mut Vec<Effect>) {
@@ -371,6 +384,13 @@ impl Engine {
     }
     pub fn encoder_count(&self) -> i32 {
         self.encoder_count
+    }
+    pub fn last_hit(&self) -> Option<LastHit> {
+        self.last_hit
+    }
+    /// MIDI channel byte (0..15).
+    pub fn channel(&self) -> u8 {
+        self.ch()
     }
 }
 

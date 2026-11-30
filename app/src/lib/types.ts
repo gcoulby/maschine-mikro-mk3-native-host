@@ -47,6 +47,8 @@ export interface StatusInfo {
   ni_apps: string[];
   config_path: string;
   config_warnings: string[];
+  /** Key output paused because this window has focus. */
+  keys_paused: boolean;
 }
 
 export interface Snapshot {
@@ -56,6 +58,20 @@ export interface Snapshot {
   strip: number; // 0 = released, 1..200
   encoder: number;
   shift: boolean;
+  last_hit: LastHit | null;
+}
+
+export interface LastHit {
+  pad: number; // 1..16
+  peak: number; // raw 0..4095
+  velocity: number;
+  note: number;
+}
+
+export interface About {
+  version: string;
+  tauri: string;
+  config_path: string;
 }
 
 export type UiEvent =

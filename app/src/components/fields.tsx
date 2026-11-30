@@ -48,19 +48,35 @@ export function NumberInput({ value, onChange, min, max, className, ...rest }: {
   );
 }
 
-export function Section({ title, description, children, className }: {
+export function Section({ title, description, action, children, className }: {
   title: string;
   description?: ReactNode;
+  action?: ReactNode;
   children: ReactNode;
   className?: string;
 }) {
   return (
     <section className={cn("rounded-lg border bg-card p-4", className)}>
-      <div className="mb-3">
-        <h3 className="text-sm font-semibold">{title}</h3>
-        {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+      <div className="mb-3 flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold">{title}</h3>
+          {description && <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>}
+        </div>
+        {action}
       </div>
       {children}
     </section>
+  );
+}
+
+export function PageHeader({ title, description, actions }: { title: string; description?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="mb-5 flex items-end gap-4">
+      <div className="min-w-0 flex-1">
+        <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+        {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
+      </div>
+      {actions}
+    </div>
   );
 }

@@ -14,7 +14,7 @@ use serde::Serialize;
 
 use crate::config::Config;
 use crate::device::{Device, DeviceMsg, DeviceStatus};
-use crate::engine::{Effect, Engine};
+use crate::engine::{Effect, Engine, LastHit};
 use crate::midi::{self, MidiOut};
 use crate::{keys, procs};
 
@@ -26,6 +26,8 @@ pub struct StatusInfo {
     pub ni_apps: Vec<String>,
     pub config_path: String,
     pub config_warnings: Vec<String>,
+    /// Key output is paused (the app window has focus).
+    pub keys_paused: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -37,6 +39,7 @@ pub struct Snapshot {
     pub strip: u16,
     pub encoder: i32,
     pub shift: bool,
+    pub last_hit: Option<LastHit>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -53,6 +56,8 @@ pub type Emit = Arc<dyn Fn(UiEvent) + Send + Sync>;
 
 enum Cmd {
     SetConfig(Config, Vec<String>),
+    PauseKeys(bool),
+    TestNote,
     Shutdown,
 }
 
@@ -72,6 +77,7 @@ impl Runtime {
             ni_apps: vec![],
             config_path: Config::path().display().to_string(),
             config_warnings: warnings,
+            keys_paused: false,
         }));
         let current = Arc::new(Mutex::new(cfg.clone()));
         let (tx, rx) = unbounded();
@@ -86,6 +92,18 @@ impl Runtime {
 
     pub fn set_config(&self, cfg: Config, warnings: Vec<String>) {
         let _ = self.tx.send(Cmd::SetConfig(cfg, warnings));
+    }
+
+    /// Pause key output (MIDI keeps flowing). Held keys are released first.
+    /// Used while the app window has focus, so pressing a bound button to
+    /// select it in the UI doesn't type into the UI.
+    pub fn pause_keys(&self, paused: bool) {
+        let _ = self.tx.send(Cmd::PauseKeys(paused));
+    }
+
+    /// Send a short middle-C note on the configured channel.
+    pub fn test_note(&self) {
+        let _ = self.tx.send(Cmd::TestNote);
     }
 
     /// Sanitize, write to disk, and apply. Returns the config actually applied
@@ -127,6 +145,11 @@ struct Ctx {
     emit: Emit,
     status_dirty: bool,
     current: Arc<Mutex<Config>>,
+    keys_paused: bool,
+    /// Combos currently held down by us, so pausing can release them.
+    keys_down: Vec<String>,
+    /// Note-off for the test note, and when to send it.
+    pending_off: Option<(Instant, Vec<u8>)>,
 }
 
 impl Ctx {
@@ -155,9 +178,36 @@ impl Ctx {
     }
 
     fn key(&mut self, combo: &str, down: bool) {
+        if down {
+            if self.keys_paused {
+                return;
+            }
+            self.keys_down.push(combo.to_string());
+        } else {
+            match self.keys_down.iter().position(|k| k == combo) {
+                Some(i) => {
+                    self.keys_down.remove(i);
+                }
+                None => return, // pressed while paused, never sent
+            }
+        }
         if let Err(e) = keys::send(combo, down) {
             (self.emit)(UiEvent::Log { text: format!("key \"{combo}\": {e}") });
         }
+    }
+
+    fn set_keys_paused(&mut self, paused: bool) {
+        if paused == self.keys_paused {
+            return;
+        }
+        if paused {
+            for k in std::mem::take(&mut self.keys_down) {
+                let _ = keys::send(&k, false);
+            }
+        }
+        self.keys_paused = paused;
+        self.status.lock().keys_paused = paused;
+        self.status_dirty = true;
     }
 
     fn try_midi(&mut self, port: &str, engine: &mut Engine) {
@@ -209,7 +259,7 @@ fn engine_thread(cfg: Config, rx: crossbeam_channel::Receiver<Cmd>, status: Arc<
     let (dtx, drx) = unbounded();
     let device = Device::spawn(dtx);
     let mut engine = Engine::new(cfg);
-    let mut ctx = Ctx { midi: None, midi_retry_at: Instant::now(), status, emit, status_dirty: true, current };
+    let mut ctx = Ctx { midi: None, midi_retry_at: Instant::now(), status, emit, status_dirty: true, current, keys_paused: false, keys_down: vec![], pending_off: None };
 
     let mut last_ni_check = Instant::now() - Duration::from_secs(10);
     let mut last_snapshot: Option<Snapshot> = None;
@@ -248,8 +298,23 @@ fn engine_thread(cfg: Config, rx: crossbeam_channel::Receiver<Cmd>, status: Arc<
                     fx = apply_config(&mut engine, &mut ctx, c, w, now);
                     feedback_dirty = true;
                 }
+                Ok(Cmd::PauseKeys(p)) => ctx.set_keys_paused(p),
+                Ok(Cmd::TestNote) => {
+                    let ch = engine.channel();
+                    match ctx.midi.as_ref().map(|m| m.name()) {
+                        Some(name) => {
+                            fx.push(Effect::Midi(vec![0x90 | ch, 60, 100]));
+                            fx.push(Effect::Log(format!("test note C3 sent to {name} (channel {})", ch + 1)));
+                            ctx.pending_off = Some((now + Duration::from_millis(300), vec![0x80 | ch, 60, 0]));
+                        }
+                        None => fx.push(Effect::Log("test note not sent: no MIDI port open".into())),
+                    }
+                }
                 Ok(Cmd::Shutdown) | Err(_) => {
-                    let fx = engine.release_all();
+                    let mut fx = engine.release_all();
+                    if let Some((_, m)) = ctx.pending_off.take() {
+                        fx.push(Effect::Midi(m));
+                    }
                     ctx.apply(fx);
                     break;
                 }
@@ -257,6 +322,10 @@ fn engine_thread(cfg: Config, rx: crossbeam_channel::Receiver<Cmd>, status: Arc<
             default(Duration::from_millis(2)) => {}
         }
         fx.extend(engine.tick(now));
+        if ctx.pending_off.as_ref().is_some_and(|(at, _)| now >= *at) {
+            let (_, m) = ctx.pending_off.take().unwrap();
+            fx.push(Effect::Midi(m));
+        }
         if !fx.is_empty() {
             feedback_dirty = true;
         }
@@ -324,6 +393,7 @@ fn engine_thread(cfg: Config, rx: crossbeam_channel::Receiver<Cmd>, status: Arc<
                 strip: engine.strip_pos(),
                 encoder: engine.encoder_count(),
                 shift: engine.shift(),
+                last_hit: engine.last_hit(),
             };
             if last_snapshot.as_ref() != Some(&snap) {
                 (ctx.emit)(UiEvent::Snapshot(snap.clone()));

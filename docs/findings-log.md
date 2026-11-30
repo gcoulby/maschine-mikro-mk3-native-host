@@ -177,3 +177,30 @@ Next:
   Bome "Maschine Mikro MK3" virtual port. No loopMIDI. Default config reports
   "no MIDI port" until one is chosen.
 - Release exe launches (38 MB RSS). UI not yet reviewed by the user.
+
+## 2026-11-30: MIDI loopback dead end, app v0.2 UI
+
+- User reported no MIDI arriving in VCV Rack via the "Maschine Mikro MK3"
+  port. PnP shows it is `BOMEBUS\BOMEMIDI\01` (Bome Virtual MIDI 2.1.0.44
+  driver). No Bome app installed or running.
+- `cargo run --example midi_loop -- Mikro` (app/core/examples/midi_loop.rs):
+  opened that port's input and output, sent 3 note on/off pairs, received
+  0 messages. The Bome port does not loop back on its own, so it can't carry
+  MIDI from this app to a DAW.
+- Windows MIDI Service (midisrv 10.0.26100.9818) is in-box and running, with
+  loopback and virtual-device transport plugins registered. The SDK runtime
+  and tools are not installed: no `Microsoft.Windows.Devices.Midi2.*`
+  activatable classes, no `C:\Program Files\Windows MIDI Services`. Creating a
+  loopback or an app-owned virtual port needs one of: the MIDI Services SDK
+  runtime/tools (no driver), loopMIDI (teVirtualMIDI kernel driver), or Bome
+  MIDI Translator. Waiting on the user's choice (CLAUDE.md: ask before installing).
+- UI v0.2 after user feedback ("everything just is"): sidebar navigation,
+  Overview with a setup checklist and test note, Mapping page with a device
+  layout and an inspector (pressing a control on the Mikro selects it),
+  Pad feel with a live threshold meter and the last hit plotted on the curve,
+  MIDI with loopback guidance, Lights, About with version.
+- Edits now apply live and save automatically after 350 ms. The Save/Discard
+  bar is gone.
+- Key output pauses while the app window has focus (held keys released
+  first), so pressing PLAY to select it doesn't type a Space into the UI.
+  MIDI keeps flowing.

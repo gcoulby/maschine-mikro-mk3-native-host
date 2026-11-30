@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, onMikroEvent } from "@/lib/api";
 import type { Config, Controls, Snapshot, StatusInfo } from "@/lib/types";
 
@@ -8,6 +8,8 @@ export interface LogEntry {
   text: string;
 }
 
+export type SaveState = "saved" | "pending" | "error";
+
 const EMPTY_SNAPSHOT: Snapshot = {
   buttons: 0,
   pads: Array(16).fill(0),
@@ -15,29 +17,54 @@ const EMPTY_SNAPSHOT: Snapshot = {
   strip: 0,
   encoder: 0,
   shift: false,
+  last_hit: null,
 };
 
-/** Live device state + editable config draft. */
+/** Wait this long after the last edit before writing the config. */
+const SAVE_DELAY_MS = 350;
+
+/**
+ * Live device state plus the config. Edits apply on their own: each change is
+ * sent to the engine (and written to disk) shortly after you stop typing, so
+ * you can try a mapping on the hardware straight away.
+ */
 export function useMikro() {
   const [status, setStatus] = useState<StatusInfo | null>(null);
   const [snapshot, setSnapshot] = useState<Snapshot>(EMPTY_SNAPSHOT);
   const [log, setLog] = useState<LogEntry[]>([]);
-  const [saved, setSaved] = useState<Config | null>(null);
-  const [draft, setDraft] = useState<Config | null>(null);
+  const [config, setConfig] = useState<Config | null>(null);
   const [controls, setControls] = useState<Controls | null>(null);
-  const [diskChanged, setDiskChanged] = useState(false);
+  const [saveState, setSaveState] = useState<SaveState>("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
   const logId = useRef(0);
-  const dirtyRef = useRef(false);
-
-  const dirty = useMemo(() => JSON.stringify(saved) !== JSON.stringify(draft), [saved, draft]);
-  dirtyRef.current = dirty;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const editSeq = useRef(0);
+  const latest = useRef<Config | null>(null);
 
   const reloadConfig = useCallback(async () => {
     const c = await api.config();
-    setSaved(c);
-    setDraft(c);
-    setDiskChanged(false);
+    latest.current = c;
+    setConfig(c);
+  }, []);
+
+  const flush = useCallback(async () => {
+    timer.current = null;
+    const c = latest.current;
+    if (!c) return;
+    const seq = editSeq.current;
+    try {
+      const r = await api.saveConfig(c);
+      // Take the sanitized copy only if nothing was edited meanwhile.
+      if (seq === editSeq.current) {
+        latest.current = r.config;
+        setConfig(r.config);
+        setSaveState("saved");
+      }
+      setSaveError(null);
+    } catch (e) {
+      setSaveError(String(e));
+      setSaveState("error");
+    }
   }, []);
 
   useEffect(() => {
@@ -62,9 +89,8 @@ export function useMikro() {
           );
           break;
         case "config_changed":
-          // Hand edit on disk. Don't clobber unsaved UI edits.
-          if (dirtyRef.current) setDiskChanged(true);
-          else reloadConfig();
+          // Edited by hand on disk. A pending UI edit wins; otherwise take it.
+          if (!timer.current) reloadConfig();
           break;
       }
     });
@@ -73,49 +99,40 @@ export function useMikro() {
     };
   }, [reloadConfig]);
 
-  const update = useCallback((fn: (c: Config) => void) => {
-    setDraft((d) => {
-      if (!d) return d;
-      const next = structuredClone(d);
+  const replace = useCallback(
+    (next: Config) => {
+      editSeq.current++;
+      latest.current = next;
+      setConfig(next);
+      setSaveState("pending");
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = setTimeout(flush, SAVE_DELAY_MS);
+    },
+    [flush],
+  );
+
+  const update = useCallback(
+    (fn: (c: Config) => void) => {
+      if (!latest.current) return;
+      const next = structuredClone(latest.current);
       fn(next);
-      return next;
-    });
-  }, []);
+      replace(next);
+    },
+    [replace],
+  );
 
-  const save = useCallback(async () => {
-    if (!draft) return;
-    try {
-      const r = await api.saveConfig(draft);
-      setSaved(r.config);
-      setDraft(r.config);
-      setSaveError(null);
-      setDiskChanged(false);
-    } catch (e) {
-      setSaveError(String(e));
-    }
-  }, [draft]);
-
-  const discard = useCallback(() => setDraft(saved), [saved]);
-
-  const resetDefaults = useCallback(async () => {
-    const d = await api.defaultConfig();
-    setDraft(d);
-  }, []);
+  const resetDefaults = useCallback(async () => replace(await api.defaultConfig()), [replace]);
 
   return {
     status,
     snapshot,
     log,
     clearLog: () => setLog([]),
-    draft,
+    config,
     controls,
-    dirty,
-    diskChanged,
+    saveState,
     saveError,
     update,
-    save,
-    discard,
-    reloadConfig,
     resetDefaults,
   };
 }

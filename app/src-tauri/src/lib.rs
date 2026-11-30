@@ -60,6 +60,34 @@ fn check_keys(combo: String) -> Result<(), String> {
     mikro_core::keys::parse(&combo).map(|_| ())
 }
 
+#[derive(Serialize)]
+struct About {
+    version: &'static str,
+    tauri: &'static str,
+    config_path: String,
+}
+
+#[tauri::command]
+fn about() -> About {
+    About { version: env!("CARGO_PKG_VERSION"), tauri: tauri::VERSION, config_path: Config::path().display().to_string() }
+}
+
+/// Show the config file in Explorer.
+#[tauri::command]
+fn reveal_config() -> Result<(), String> {
+    let path = Config::path();
+    std::process::Command::new("explorer.exe")
+        .arg(format!("/select,{}", path.display()))
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn test_midi(s: State<AppState>) {
+    s.rt.lock().test_note();
+}
+
 #[tauri::command]
 fn controls() -> Controls {
     Controls { buttons: BUTTON_NAMES.to_vec(), bindable: bindable_names() }
@@ -86,8 +114,18 @@ pub fn run() {
             save_config,
             list_midi_ports,
             check_keys,
-            controls
+            controls,
+            about,
+            reveal_config,
+            test_midi
         ])
+        .on_window_event(|window, event| {
+            // While the app is in front, don't type key bindings into it.
+            // MIDI keeps flowing. Pressing a control selects it in the UI instead.
+            if let tauri::WindowEvent::Focused(focused) = event {
+                window.state::<AppState>().rt.lock().pause_keys(*focused);
+            }
+        })
         .build(tauri::generate_context!())
         .expect("error while building the app");
 
