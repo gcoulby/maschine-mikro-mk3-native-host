@@ -1,5 +1,9 @@
 # Mikro MK3 Host
 
+> **This app is made with AI. If you disagree with AI use, do not download it.**
+>
+> **The Mikro's firmware is never touched.** The app only sends the two messages that set the lights and draw the screen, the same ones Native Instruments' own software sends. It never writes to firmware, flash or the bootloader, and it does not change the device in any way. Unplug it and it behaves exactly as before.
+
 A standalone Windows app that drives the Native Instruments **Maschine Mikro MK3** in its native mode, with no NI software running, and turns it into a MIDI controller that feels like Maschine in any DAW, VCV Rack or synth.
 
 You get the pads, step sequencer, chords, groups, scenes, note repeat, screen and coloured LEDs you'd have in Maschine. The difference is that it plays whatever is listening on a MIDI port instead of Maschine's sampler.
@@ -28,6 +32,9 @@ It is also a reverse-engineering project. [`docs/protocol.md`](docs/protocol.md)
 The app checks GitHub for a new release when it starts, and also when you press **About → Check for updates**. Updates are signed and install with one click. That check is the app's only network connection, and there is no telemetry.
 
 ## Using it
+
+The full manual, with a clickable map of every control, is [`docs/manual.html`](docs/manual.html).
+
 
 The **Overview** page walks through setup and sends a test note. **Perform** mirrors the device: transport, step grid, the screen, groups and scenes. You can drive everything from either the hardware or the window. **Mapping** shows every control and lets you rebind it. **Pad feel** tunes the velocity curve. **Lights** sets the colours.
 

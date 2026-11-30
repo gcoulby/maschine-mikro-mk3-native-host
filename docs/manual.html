@@ -1,0 +1,325 @@
+<title>Mikro MK3 Host Manual</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a reference manual people come back to
+   IDEA the printed quick-reference card that ships in the box with a controller
+   PICTURE the Mikro's top panel drawn to scale; click a control to read what it does, toggle SHIFT for the second layer
+   COLOUR matte black panel, warm paper ground in light, the app's orange as the one accent, pad colours only on pads
+   TYPE Barlow Semi Condensed (hardware lettering) + Barlow
+   LAYOUT laptop: sticky contents rail left, panel drawing + info card across the top; phone: title, drawing (scrolls sideways), card, sections */
+:root{color-scheme:light dark;--bg:light-dark(#f4f2ee,#111113);--ink:light-dark(#18181b,#ecebe7);--soft:light-dark(#55534e,#a9a7a1);--line:light-dark(#dcd8d0,#2b2b30);--card:light-dark(#fbfaf7,#19191c);--accent:light-dark(#b8650a,#f5a524);--chip:light-dark(#ebe7df,#232327)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Semi Condensed",Barlow,sans-serif;line-height:1.08;letter-spacing:-.01em;margin:0}
+h1{font-size:clamp(34px,5vw,52px);font-weight:700}
+h2{font-size:clamp(26px,3vw,34px);font-weight:700;margin-bottom:14px}
+h3{font-size:21px;font-weight:600;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:70ch}
+a{color:var(--accent)}
+code{font:14px/1.4 ui-monospace,Consolas,monospace;background:var(--chip);padding:1px 6px;border-radius:5px;overflow-wrap:anywhere}
+.k{font:600 13px/1 "Barlow Semi Condensed",sans-serif;letter-spacing:.02em;background:#202024;color:#f1efe9;border:1px solid #3a3a40;border-bottom-width:2px;border-radius:5px;padding:3px 7px;white-space:nowrap;display:inline-block}
+.wrap{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px));max-width:1400px;margin:0 auto}
+header{padding-block:clamp(28px,4vw,52px) 20px}
+header p{color:var(--soft);font-size:18px;margin-top:10px}
+.layout{display:grid;gap:40px}
+@media(min-width:1100px){.layout{grid-template-columns:200px minmax(0,1fr)}}
+nav.toc{display:none}
+@media(min-width:1100px){nav.toc{display:block;position:sticky;top:24px;align-self:start;font-size:15px}}
+nav.toc a{display:block;color:var(--soft);text-decoration:none;padding:5px 0 5px 12px;border-left:2px solid var(--line)}
+nav.toc a:hover{color:var(--ink);border-left-color:var(--accent)}
+.hero{display:grid;gap:20px;margin-bottom:56px}
+@media(min-width:1280px){.hero{grid-template-columns:minmax(0,1fr) 300px;align-items:start}}
+.device{overflow-x:auto;border-radius:22px}
+.device svg{display:block;width:100%;min-width:860px;height:auto}
+.ctl{cursor:pointer;outline:none}
+.ctl rect,.ctl circle{transition:fill .12s,stroke .12s}
+.ctl:hover rect.b,.ctl:focus-visible rect.b{stroke:#f5a524;stroke-width:2.5}
+.ctl.on rect.b,.ctl.on circle.b{stroke:#f5a524;stroke-width:3}
+.info{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;position:sticky;top:16px}
+.info h3{margin:4px 0 8px;font-size:26px}
+.info .shift{border-top:1px solid var(--line);margin-top:12px;padding-top:12px;color:var(--soft)}
+.info .shift b{color:var(--ink)}
+.toggle{display:flex;align-items:center;gap:10px;margin-top:16px;font-weight:600;cursor:pointer;user-select:none}
+.toggle input{width:20px;height:20px;accent-color:#f5a524}
+.hint{font-size:14px;color:var(--soft);margin-top:10px}
+section.s{padding-block:8px 44px;border-top:1px solid var(--line);padding-top:36px}
+.grid2{display:grid;gap:24px}
+@media(min-width:820px){.grid2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.grid4{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.card h3{margin-top:0}
+.card p:last-child{margin-bottom:0}
+.steps{counter-reset:s;display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin:0;padding:0;list-style:none}
+.steps li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#f5a524;color:#1a1305;font-weight:700;margin-bottom:10px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"Barlow Semi Condensed",sans-serif;font-weight:600;font-size:15px;color:var(--soft)}
+td:first-child{white-space:nowrap}
+.padref{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:520px}
+.padref div{border-radius:10px;padding:10px;min-height:76px;color:#151515;font-size:14px;line-height:1.25}
+.padref b{display:block;font-size:13px;opacity:.7}
+.shot{margin:0}
+.shot img{display:block;width:100%;height:auto;border-radius:12px;border:1px solid var(--line)}
+.shot figcaption{font-size:15px;color:var(--soft);margin-top:8px}
+.swatches{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+.swatches span{width:30px;height:30px;border-radius:7px}
+footer{color:var(--soft);font-size:14px;padding-block:24px 48px;border-top:1px solid var(--line)}
+@media(max-width:600px){table{font-size:14px}th,td{padding:7px 6px}td:first-child{white-space:normal}}
+</style>
+
+<div class="wrap">
+<header>
+<h1>Mikro MK3 Host manual</h1>
+<p>Everything the Maschine Mikro MK3 does with Mikro MK3 Host: the Maschine workflow over MIDI, in any DAW, VCV Rack or synth. Click any control below to see what it does.</p>
+</header>
+
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+<a href="#controls">The controls</a>
+<a href="#start">Quick start</a>
+<a href="#modes">Pad modes</a>
+<a href="#sequencer">Sequencer</a>
+<a href="#shiftpads">SHIFT + pads</a>
+<a href="#more">Control, AUTO, LOCK</a>
+<a href="#midi">MIDI routing</a>
+<a href="#lights">Lights</a>
+<a href="#app">The app</a>
+<a href="#help">Troubleshooting</a>
+</nav>
+
+<main>
+<div class="hero" id="controls">
+<div class="device"><svg id="panel" viewBox="0 0 1240 580" role="group" aria-label="Maschine Mikro MK3 top panel"></svg></div>
+<aside class="info" aria-live="polite">
+<p class="k" id="i-kind">Button</p>
+<h3 id="i-name">PLAY</h3>
+<p id="i-fn">Start or stop the sequencer.</p>
+<p class="shift" id="i-shift"></p>
+<label class="toggle"><input type="checkbox" id="shift"> Hold SHIFT</label>
+<p class="hint">Pads show their SHIFT functions while SHIFT is on. Every button can also be rebound on the app’s Mapping page.</p>
+</aside>
+</div>
+
+<section class="s" id="start">
+<h2>Quick start</h2>
+<ol class="steps">
+<li><b>Install.</b> Run the installer from the GitHub Releases page. The app updates itself from then on.</li>
+<li><b>Close Maschine</b> and Controller Editor. They overwrite the lights and screen. NIHardwareService can stay.</li>
+<li><b>Make a MIDI port.</b> Install loopMIDI and add a port. In the app, pick it on the MIDI page; in your DAW or VCV Rack, pick it as an input.</li>
+<li><b>Test.</b> Press <i>Test note</i> on the Overview page and watch your DAW’s MIDI light. Then play the pads.</li>
+</ol>
+</section>
+
+<section class="s" id="modes">
+<h2>Pad modes</h2>
+<p>The four buttons above the pads choose what the pads play. The encoder edits the setting on the screen; <span class="k">◀</span> <span class="k">▶</span> move between settings. Hold <span class="k">SHIFT</span> while turning for fine steps.</p>
+<div class="grid4">
+<div class="card"><h3>Pad mode</h3><p>Each pad is one sound, like a drum kit. Hitting a pad also selects it.</p><p><b>Encoder:</b> pad transpose, fixed velocity.</p></div>
+<div class="card"><h3>Keyboard</h3><p>The selected sound across all 16 pads, in a scale from the root note. Root notes light brighter.</p><p><b>Encoder:</b> root, scale, fixed velocity, repeat rate, arp type.</p></div>
+<div class="card"><h3>Chords</h3><p>A chord on every pad. Harmonizer follows the scale; Chord Set lays out progressions on pads 1–12.</p><p><b>Encoder:</b> root, scale, chord mode, chord type, position (inversion), velocity, rate, arp.</p></div>
+<div class="card"><h3>Step</h3><p>The pads are 16 steps of the selected sound. Tap to add a step; with Note edit on, turn the encoder to set its note.</p><p><b>Encoder:</b> page, length, grid, step note edit, fixed velocity.</p></div>
+</div>
+<h3>Velocity and note repeat</h3>
+<p><span class="k">FIXED VEL</span> plays every hit at one velocity. <span class="k">SHIFT</span>+<span class="k">FIXED VEL</span> gives 16 velocities of the selected sound across the pads. Hold <span class="k">NOTE REPEAT</span> and play pads to repeat them at the rate on the screen (in Keyboard and Chords it arpeggiates); <span class="k">SHIFT</span>+<span class="k">NOTE REPEAT</span> latches it.</p>
+</section>
+
+<section class="s" id="sequencer">
+<h2>Sequencer</h2>
+<div class="grid2">
+<div>
+<h3>Recording</h3>
+<p><span class="k">PLAY</span> starts and stops. <span class="k">REC</span> records what you play into the current pattern, quantised to the step grid; <span class="k">SHIFT</span>+<span class="k">REC</span> adds a one-bar count-in. Hold <span class="k">REC</span> and turn the encoder to set the pattern length (1–8 bars). <span class="k">TAP</span> taps the tempo; <span class="k">SHIFT</span>+<span class="k">TAP</span> turns the metronome on and off.</p>
+<h3>Step editing</h3>
+<p>In Step mode, tap a pad to add a step: it lights in the group colour at once. With <b>Note edit</b> on, the new step is selected and the encoder changes its note; <span class="k">▶</span> switches to velocity, position and length. Tap the step again to remove it, or press <span class="k">STEP</span> to stop editing. Hold several steps and turn to edit them together. <span class="k">FOLLOW</span> makes the step pages follow the playhead.</p>
+<h3>Erase and duplicate</h3>
+<p>Hold <span class="k">ERASE</span> and tap a pad to remove that sound’s notes. <span class="k">DUPLICATE</span>, then two pads, copies one sound’s notes to another; <span class="k">SHIFT</span>+<span class="k">DUPLICATE</span> doubles the pattern.</p>
+</div>
+<div>
+<h3>Patterns, groups and scenes</h3>
+<p>There are <b>8 groups</b> (A–H), each with <b>16 patterns</b> and its own MIDI channels; all groups play together. Hold <span class="k">GROUP</span> and press pads 9–16 to pick a group. Press <span class="k">PATTERN</span>, then a pad, to pick a pattern.</p>
+<p><span class="k">SCENE</span> stores which pattern every group plays: tap an empty pad to store, a lit pad to recall. Jump verse to chorus with one pad.</p>
+<h3>Mute, solo, select</h3>
+<p><span class="k">MUTE</span> and <span class="k">SOLO</span> with pads mute or solo sounds; with <span class="k">GROUP</span> held, whole groups. Tap to latch, hold for momentary. Hold <span class="k">SELECT</span> and tap a pad to select a sound without playing it.</p>
+<h3>Events and variation</h3>
+<p><span class="k">EVENTS</span>, then a pad: the encoder moves, tunes, re-velocities or lengthens all of that sound’s notes (<span class="k">◀</span> <span class="k">▶</span> pick which). <span class="k">VARIATION</span>, then a pad, applies Humanize (timing and velocity) or Random (new hits).</p>
+</div>
+</div>
+</section>
+
+<section class="s" id="shiftpads">
+<h2>SHIFT + pads</h2>
+<p>Hold <span class="k">SHIFT</span> and the screen lists these; the pads light in the same colour groups. The screen confirms what each press did.</p>
+<div class="padref" id="padref"></div>
+<p class="hint">Transposing changes the pad colour: green at home, warmer as you go up, cooler as you go down. In Keyboard and Chords, 13–16 move the root note instead.</p>
+</section>
+
+<section class="s" id="more">
+<h2>Control mode, AUTO and LOCK</h2>
+<div class="grid4">
+<div class="card"><h3>Control mode</h3><p><span class="k">PLUG-IN</span> turns the encoder into 8 CC parameters (<span class="k">◀</span> <span class="k">▶</span> to page). <span class="k">SHIFT</span>+<span class="k">PLUG-IN</span>: 8 macros. CC numbers are set on the MIDI page.</p></div>
+<div class="card"><h3>AUTO</h3><p>Hold <span class="k">AUTO</span> while playing and move the encoder or strip: the moves are recorded into the pattern. <span class="k">ERASE</span>+encoder clears them.</p></div>
+<div class="card"><h3>LOCK</h3><p>Stores a snapshot of the control values. Press again to jump back to it; <span class="k">SHIFT</span>+<span class="k">LOCK</span> forgets it.</p></div>
+<div class="card"><h3>Touch strip</h3><p><span class="k">PITCH</span> bends, <span class="k">MOD</span> sends the mod wheel, <span class="k">PERFORM</span> sends the perform CC, <span class="k">NOTES</span> strums the pads.</p></div>
+<div class="card"><h3>Quick edits</h3><p>Hold <span class="k">VOLUME</span>, <span class="k">SWING</span> or <span class="k">TEMPO</span> and turn. With steps held, they edit those steps’ velocity, position or tuning.</p></div>
+<div class="card"><h3>MIDI mode</h3><p><span class="k">SHIFT</span>+<span class="k">MASCHINE</span>: pads send plain notes and buttons plain CCs, for MIDI learn. Press it again to come back.</p></div>
+</div>
+</section>
+
+<section class="s" id="midi">
+<h2>MIDI routing</h2>
+<p>Choose on the MIDI page. The default, <b>split</b>, sends drums and melody to different channels so they can drive different instruments with no setup.</p>
+<div class="scroll"><table>
+<thead><tr><th>Routing</th><th>Pad and Step notes</th><th>Keyboard and Chords notes</th><th>Good for</th></tr></thead>
+<tbody>
+<tr><td>Split (default)</td><td>Group channel: A = 1 … H = 8</td><td>Group keys channel: A = 9 … H = 16</td><td>A drum kit and a synth per group</td></tr>
+<tr><td>Per sound</td><td>Pad N on channel N</td><td>The selected pad’s channel</td><td>VCV Rack, one module per pad</td></tr>
+<tr><td>Per group</td><td colspan="2">Everything from a group on its channel</td><td>One instrument per group</td></tr>
+</tbody></table></div>
+<p style="margin-top:14px">MIDI clock and start/stop go out while the sequencer runs (both can be turned off), so your DAW can follow the tempo. The metronome plays a note on channel 16 by default.</p>
+</section>
+
+<section class="s" id="lights">
+<h2>Lights</h2>
+<div class="grid2">
+<div>
+<h3>Pads</h3>
+<table><tbody>
+<tr><td>Pad mode</td><td>The selected pad glows in the group colour; pads flash as they play.</td></tr>
+<tr><td>Keyboard</td><td>Scale notes lit, root notes brighter, played notes white.</td></tr>
+<tr><td>Step</td><td>Steps with notes bright, the playhead white, every fourth step a faint marker.</td></tr>
+<tr><td>GROUP held</td><td>Pads 9–16 show groups A–H; the current one bright.</td></tr>
+</tbody></table>
+</div>
+<div>
+<h3>Group colours</h3>
+<p>Each group has its own colour (set on the Lights page). Defaults, A to H:</p>
+<div class="swatches" aria-label="Default group colours: red, light orange, yellow, green, cyan, blue, violet, magenta"><span style="background:#e5322d"></span><span style="background:#f39a3d"></span><span style="background:#f2d43a"></span><span style="background:#3cc455"></span><span style="background:#2ec7d6"></span><span style="background:#3a6ff0"></span><span style="background:#8a55e6"></span><span style="background:#e04ab4"></span></div>
+<h3>Buttons</h3>
+<p>A lit button is the active mode; dim means available. <span class="k">TAP</span> blinks with the beat only while the metronome is on, and the screen shows a metronome icon.</p>
+</div>
+</div>
+</section>
+
+<section class="s" id="app">
+<h2>The app</h2>
+<p>Everything on the hardware is also in the window. Changes save as you make them, and key shortcuts pause while the window is in front so you can’t type into it by accident.</p>
+<div class="grid2">
+<figure class="shot"><img src="screenshots/overview.png" alt="Overview page: setup checklist, live pad view and activity log" loading="lazy"><figcaption><b>Overview.</b> Setup checklist, test note, live view and an activity log of what each press did.</figcaption></figure>
+<figure class="shot"><img src="screenshots/perform.png" alt="Perform page: transport, pattern grid and device screen mirror" loading="lazy"><figcaption><b>Perform.</b> Transport, the pattern grid, a live mirror of the screen, pad modes, groups and scenes.</figcaption></figure>
+<figure class="shot"><img src="screenshots/mapping.png" alt="Mapping page: every control with its binding" loading="lazy"><figcaption><b>Mapping.</b> Every control. ◆ means its Maschine function; rebind any button to a key combo, CC or note, with a SHIFT layer.</figcaption></figure>
+<figure class="shot"><img src="screenshots/pads.png" alt="Pad feel page: velocity curve and thresholds" loading="lazy"><figcaption><b>Pad feel.</b> Velocity curve and range, hit thresholds and aftertouch.</figcaption></figure>
+<figure class="shot"><img src="screenshots/midi.png" alt="MIDI page: port, routing and sync" loading="lazy"><figcaption><b>MIDI.</b> Output port, channel routing, clock, metronome note and control CCs.</figcaption></figure>
+<figure class="shot"><img src="screenshots/lights.png" alt="Lights page: group colours and brightness" loading="lazy"><figcaption><b>Lights.</b> Group colours, brightness steps and a colour test.</figcaption></figure>
+</div>
+<h3>Settings files</h3>
+<p>Settings: <code>%APPDATA%\mikro-mk3\config.toml</code>, plain text; the app reloads it when you save. Patterns, groups and scenes: <code>session.json</code> beside it. About → Show in Explorer opens the folder.</p>
+</section>
+
+<section class="s" id="help">
+<h2>Troubleshooting</h2>
+<div class="scroll"><table>
+<thead><tr><th>What you see</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>Lights or screen get overwritten</td><td>Maschine 2 or Controller Editor is running. Close it; the app’s yellow banner names it.</td></tr>
+<tr><td>“Found but couldn’t be opened”</td><td>Another program holds the Mikro. Close it, then unplug and replug.</td></tr>
+<tr><td>No MIDI in the DAW</td><td>Pick the same loopMIDI port in the app and the DAW, then press Test note. Windows has no built-in loopback.</td></tr>
+<tr><td>Key shortcuts do nothing</td><td>They pause while the app window is in front. Click into your DAW.</td></tr>
+<tr><td>Screen says MIDI MODE</td><td>Press <span class="k">SHIFT</span>+<span class="k">MASCHINE</span> to return to the Maschine workflow.</td></tr>
+<tr><td>Hits feel too soft or hard</td><td>Adjust the curve and thresholds on the Pad feel page while watching the live reading.</td></tr>
+</tbody></table></div>
+</section>
+</main>
+</div>
+
+<footer>Mikro MK3 Host is free and open source: github.com/gcoulby/maschine-mikro-mk3-native-host. Not affiliated with Native Instruments. Maschine is a trademark of Native Instruments GmbH.</footer>
+</div>
+
+<script>
+{
+const B=(id,label,x,y,w,h,fn,sh)=>({id,label,x,y,w,h,fn,sh,kind:"Button"});
+const top5=["maschine","favorites","search","plugin","sampling"],r2=["volume","swing","tempo","left","right"];
+const L={maschine:"MASCHINE",favorites:"★",search:"SEARCH",plugin:"PLUG-IN",sampling:"SAMPLING",volume:"VOLUME",swing:"SWING",tempo:"TEMPO",left:"◀",right:"▶"};
+const F={
+maschine:["Sends its CC.","MIDI mode: pads and buttons send plain notes and CCs."],
+favorites:["Sends a CC. Bind it to anything on the Mapping page.",""],
+search:["Sends a CC. Bind it to anything on the Mapping page.",""],
+plugin:["Control mode: the encoder sends 8 CC parameters; ◀ ▶ page through them.","Control mode with 8 macros."],
+sampling:["Sends a CC. Bind it to anything on the Mapping page.",""],
+volume:["Hold and turn: main volume (CC 7), or the velocity of held steps.",""],
+swing:["Hold and turn: swing, or nudge held steps.",""],
+tempo:["Hold and turn: tempo, or tune held steps.","Fine tempo steps."],
+left:["Previous setting on the screen.",""],right:["Next setting on the screen.",""],
+pitch:["Touch strip sends pitch bend.",""],mod:["Touch strip sends the mod wheel.",""],perform:["Touch strip sends the perform CC.",""],notes:["Touch strip strums the notes on the pads.",""],
+restart:["Restart the pattern from the top.",""],erase:["Hold with a pad to erase that sound’s notes; with the encoder, automation.",""],
+tap:["Tap the tempo.","Metronome on/off."],follow:["Step pages follow the playhead.",""],
+group:["Hold and press pads 9–16 to pick group A–H. With MUTE/SOLO: mute or solo groups.","Step mode."],
+auto:["Hold and move the strip or encoder to record automation while playing.",""],
+lock:["Store a snapshot of the control values; press again to recall it.","Forget the snapshot."],
+note_repeat:["Hold with pads for note repeat, or arpeggio in Keyboard/Chords. Turn the encoder for the rate.","Latch note repeat."],
+play:["Start or stop the sequencer.",""],rec:["Record into the pattern (starts playback if stopped). Hold and turn: pattern length.","One-bar count-in."],
+stop:["Stop and go back to the start.",""],shift:["Hold for the second function of buttons and pads.",""],
+fixed_vel:["Fixed velocity on/off.","16 velocities of the selected sound across the pads."],
+pad_mode:["Pad mode: each pad plays one sound.",""],keyboard:["Keyboard mode: the selected sound across the pads, in the scale.",""],
+chords:["Chords mode: a chord on every pad.",""],step:["Step mode: the pads become 16 steps of the selected sound. Press again to stop editing a step.",""],
+scene:["Pads pick one of 16 scenes. An empty pad stores the current one.",""],
+pattern:["Pads pick one of 16 patterns. With ERASE: clear it. With DUPLICATE: copy there.",""],
+events:["Pads pick a sound; the encoder moves, tunes, re-velocities or lengthens all its notes.",""],
+variation:["Pads apply Humanize or Random (choose with ◀ ▶) to that sound’s notes.",""],
+duplicate:["Press a pad, then another, to copy a sound’s notes.","Double the pattern."],
+select:["Hold with a pad to select that sound without playing it.",""],
+mute:["Pads mute sounds. Tap to latch, hold for momentary.",""],solo:["Pads solo sounds. Tap to latch, hold for momentary.",""]
+};
+const LB={pitch:"PITCH",mod:"MOD",perform:"PERFORM",notes:"NOTES",restart:"RESTART",erase:"ERASE",tap:"TAP",follow:"FOLLOW",group:"GROUP",auto:"AUTO",lock:"LOCK",note_repeat:"NOTE REPEAT",play:"▶ PLAY",rec:"● REC",stop:"■ STOP",shift:"SHIFT",fixed_vel:"FIXED VEL",pad_mode:"PAD MODE",keyboard:"KEYBOARD",chords:"CHORDS",step:"STEP",scene:"SCENE",pattern:"PATTERN",events:"EVENTS",variation:"VARIATION",duplicate:"DUPLICATE",select:"SELECT",solo:"SOLO",mute:"MUTE"};
+const C=[];
+top5.forEach((k,i)=>C.push(B(k,L[k],30+i*112,140,100,44)));
+r2.forEach((k,i)=>C.push(B(k,L[k],30+i*112,196,100,44)));
+const row4=(keys,y)=>keys.forEach((k,i)=>C.push(B(k,LB[k],30+i*140,y,128,44)));
+row4(["pitch","mod","perform","notes"],268);
+row4(["restart","erase","tap","follow"],392);
+row4(["group","auto","lock","note_repeat"],448);
+row4(["play","rec","stop","shift"],504);
+C.push(B("fixed_vel","FIXED VEL",640,30,100,52));
+["pad_mode","keyboard","chords","step"].forEach((k,i)=>C.push(B(k,LB[k],760+i*116,30,104,52)));
+["scene","pattern","events","variation","duplicate","select","solo","mute"].forEach((k,i)=>C.push(B(k,LB[k],640,96+i*58,100,46)));
+C.forEach(c=>{c.fn=F[c.id][0];c.sh=F[c.id][1];});
+const SP=["Undo","Redo","Undo","Redo","Quantize","Quantize 50%","Nudge ◀","Nudge ▶","Clear","Clear auto","Copy","Paste","Semitone −","Semitone +","Octave −","Octave +"];
+const SC=["#7fa6ff","#7fa6ff","#7fa6ff","#7fa6ff","#f2d43a","#f2d43a","#5fd6e0","#5fd6e0","#f39a3d","#f39a3d","#f39a3d","#f39a3d","#5fd37a","#5fd37a","#5fd37a","#5fd37a"];
+const pads=[];
+for(let r=0;r<4;r++)for(let c=0;c<4;c++){const n=(3-r)*4+c+1;pads.push({id:"pad"+n,n,label:String(n),x:760+c*116,y:96+r*116,w:104,h:104,kind:"Pad",
+fn:n>=9?`Plays sound ${n} in Pad mode (a step, scale note or chord in the other modes). With GROUP held: group ${"ABCDEFGH"[n-9]}.`:`Plays sound ${n} in Pad mode (a step, scale note or chord in the other modes).`,sh:SP[n-1]+"."});}
+const svg=document.getElementById("panel");
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[m]));
+let shift=false,cur="play";
+function draw(){
+let h=`<defs><linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26262a"/><stop offset="1" stop-color="#18181b"/></linearGradient></defs>
+<rect x="2" y="2" width="1236" height="576" rx="28" fill="url(#body)" stroke="#34343a" stroke-width="2"/>
+<rect x="30" y="30" width="330" height="86" rx="6" fill="#0b0d0c" stroke="#3a3a40"/>
+<text x="46" y="64" fill="#e9f3ee" font-family="Consolas,monospace" font-size="22" font-weight="700">${shift?"1UNDO 2REDO 5QUANT":"PADS"}</text>
+<text x="46" y="98" fill="#9fb3a9" font-family="Consolas,monospace" font-size="16">${shift?"13/14 SEMI 15/16 OCT":"A1  ♩ ▶ 120"}</text>
+<g class="ctl" tabindex="0" role="button" aria-label="Encoder" data-id="encoder"><circle class="b" cx="452" cy="73" r="40" fill="#2b2b30" stroke="#45454c" stroke-width="2"/><circle cx="452" cy="73" r="28" fill="#202024"/><rect x="450" y="47" width="4" height="14" rx="2" fill="#d9d7d2"/></g>
+<g class="ctl" tabindex="0" role="button" aria-label="Touch strip" data-id="strip"><rect class="b" x="30" y="324" width="548" height="40" rx="20" fill="#202024" stroke="#3a3a40"/><text x="304" y="349" text-anchor="middle" fill="#8d8b86" font-family="Barlow Semi Condensed,sans-serif" font-size="15">TOUCH STRIP</text></g>`;
+for(const c of C){const lit=(c.id==="pad_mode")||(c.id==="shift"&&shift);
+h+=`<g class="ctl${cur===c.id?" on":""}" tabindex="0" role="button" aria-label="${esc(c.label.replace(/[▶●■] /,""))}" data-id="${c.id}"><rect class="b" x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="6" fill="${lit?"#3b3b42":"#2a2a2f"}" stroke="#44444b" stroke-width="1.5"/><text x="${c.x+c.w/2}" y="${c.y+c.h/2+5}" text-anchor="middle" fill="${lit?"#ffffff":"#d8d6d0"}" font-family="Barlow Semi Condensed,sans-serif" font-weight="600" font-size="${c.label.length>9?13:15}">${esc(c.label)}</text></g>`;}
+for(const p of pads){const fill=shift?SC[p.n-1]:(p.n===1?"#e5322d":"#2c2c31");const fg=shift||p.n===1?"#161616":"#bdbbb5";
+h+=`<g class="ctl${cur===p.id?" on":""}" tabindex="0" role="button" aria-label="Pad ${p.n}" data-id="${p.id}"><rect class="b" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="10" fill="${fill}" stroke="#4a4a52" stroke-width="1.5" opacity="${!shift&&p.n===1?.85:1}"/><text x="${p.x+10}" y="${p.y+24}" fill="${fg}" font-family="Barlow Semi Condensed,sans-serif" font-weight="700" font-size="17">${p.n}</text><text x="${p.x+10}" y="${p.y+p.h-12}" fill="${fg}" font-family="Barlow,sans-serif" font-size="13" opacity=".85">${esc(SP[p.n-1])}</text></g>`;}
+svg.innerHTML=h;
+}
+const EXTRA={encoder:{label:"ENCODER",kind:"Encoder",fn:"Turn to change the setting on the screen; ◀ ▶ choose which. In Step mode with a step selected, it edits that step.",sh:"Fine steps."},strip:{label:"TOUCH STRIP",kind:"Touch strip",fn:"Pitch bend (springs back), mod wheel, perform CC or strum, chosen with the four buttons above it. Hold AUTO to record its moves.",sh:""}};
+function show(id){cur=id;const c=EXTRA[id]||C.find(x=>x.id===id)||pads.find(x=>x.id===id);if(!c)return;
+document.getElementById("i-kind").textContent=c.kind;
+document.getElementById("i-name").textContent=c.kind==="Pad"?"Pad "+c.n:(c.label||"").replace(/^[▶●■] /,"");
+document.getElementById("i-fn").textContent=c.fn;
+const s=document.getElementById("i-shift");s.innerHTML="";if(c.sh){const b=document.createElement("b");b.textContent="With SHIFT: ";s.append(b,c.sh);}s.hidden=!c.sh;
+svg.querySelectorAll(".ctl").forEach(g=>g.classList.toggle("on",g.dataset.id===id));}
+svg.addEventListener("click",e=>{const g=e.target.closest(".ctl");if(g)show(g.dataset.id);});
+svg.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.closest(".ctl")){e.preventDefault();show(e.target.closest(".ctl").dataset.id);}});
+document.getElementById("shift").addEventListener("change",e=>{shift=e.target.checked;draw();show(cur);});
+draw();show("play");
+document.getElementById("padref").innerHTML=[13,14,15,16,9,10,11,12,5,6,7,8,1,2,3,4].map(n=>`<div style="background:${SC[n-1]}"><b>${n}</b>${SP[n-1]}</div>`).join("");
+}
+</script>
