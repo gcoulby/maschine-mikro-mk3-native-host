@@ -1,5 +1,7 @@
 import { useCallback, useState, type ComponentType, type ReactNode } from "react";
-import { Cable, Drum, Gauge, Grid3x3, Info, Keyboard, LayoutDashboard, Lightbulb, TriangleAlert } from "lucide-react";
+import { ArrowUpCircle, Cable, Drum, Gauge, Grid3x3, Info, Keyboard, LayoutDashboard, Lightbulb, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useAppUpdate, type AppUpdate } from "@/hooks/useAppUpdate";
 import { useMikro, type Mikro } from "@/hooks/useMikro";
 import { AboutPage } from "@/pages/AboutPage";
 import { LightsPage } from "@/pages/LightsPage";
@@ -144,8 +146,24 @@ function Banner({ m }: { m: Mikro }) {
   );
 }
 
+/** Shown when a newer release is out. Installing restarts the app, so it waits for a click. */
+function UpdateBanner({ u }: { u: AppUpdate }) {
+  if (!u.update && !u.error) return null;
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-primary/30 bg-primary/5 px-6 py-2 text-xs">
+      <span>{u.error ?? `Mikro MK3 Host ${u.update!.version} is available. The app restarts to update.`}</span>
+      {u.update && (
+        <Button size="sm" className="h-7" disabled={u.busy} onClick={u.install}>
+          <ArrowUpCircle className="size-3.5" /> {u.busy ? "Updating…" : "Update and restart"}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export default function App() {
   const m = useMikro();
+  const upd = useAppUpdate();
   const [page, setPage] = useState<Page>(initialPage);
   const [selected, setSelected] = useState<Selection | null>(null);
   const go = useCallback((p: Page) => {
@@ -162,6 +180,7 @@ export default function App() {
       <Sidebar m={m} page={page} go={go} />
       <div className="flex min-w-0 flex-1 flex-col">
         <Banner m={m} />
+        <UpdateBanner u={upd} />
         <main className="min-h-0 flex-1 overflow-y-auto">
           <div className="mx-auto max-w-6xl px-6 py-5">
             {!m.config ? (
@@ -179,7 +198,7 @@ export default function App() {
             ) : page === "lights" ? (
               <LightsPage m={m} />
             ) : (
-              <AboutPage m={m} />
+              <AboutPage m={m} upd={upd} />
             )}
           </div>
         </main>

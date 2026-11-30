@@ -1,13 +1,20 @@
 {
   "name": "mikro-mk3",
+  "version": "0.2.0",
   "private": true,
   "description": "Maschine Mikro MK3 native-mode host. The app lives in app/; these scripts forward to it.",
+  "packageManager": "pnpm@10.12.3",
   "scripts": {
     "setup": "pnpm -C app install",
     "dev": "pnpm -C app tauri dev",
     "build": "pnpm -C app tauri build --no-bundle",
     "installer": "pnpm -C app tauri build",
     "start": "app\\target\\release\\mikro-app.exe",
-    "test": "cargo test --manifest-path app/Cargo.toml -p mikro-core"
+    "test": "cargo test --manifest-path app/Cargo.toml -p mikro-core",
+    "changeset": "changeset",
+    "version": "changeset version && node tools/sync-version.mjs && cargo update -w --manifest-path app/Cargo.toml"
+  },
+  "devDependencies": {
+    "@changesets/cli": "^3.1.0"
   }
 }

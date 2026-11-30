@@ -1,0 +1,101 @@
+name: Release
+
+# Every push to master releases the app if there is something to release:
+#  1. Pending changesets (.changeset/*.md) are applied with `pnpm run version`: the version
+#     is bumped, CHANGELOG.md is written, the version is synced into the app, and the result
+#     is committed back to master.
+#  2. If no release exists for that version yet, the app is tested, built, signed and
+#     published as v<version> with latest.json, so installed copies offer the update.
+# A push with no changesets and an already-released version does nothing.
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            app/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Apply changesets
+        shell: bash
+        run: |
+          if ls .changeset/*.md 2>/dev/null | grep -v README.md >/dev/null; then
+            pnpm run version
+            V=$(node -p "require('./package.json').version")
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            git commit -m "Release v$V [skip ci]"
+            git push origin HEAD:master
+          fi
+
+      - name: Check for an existing release
+        id: ver
+        shell: bash
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then
+            echo "v$V is already released, nothing to do."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+          # Release notes: this version's section of CHANGELOG.md.
+          {
+            echo "notes<<EOF_NOTES"
+            node tools/release-notes.mjs "$V"
+            echo
+            echo "Download the installer below. Installed copies offer the update themselves."
+            echo "EOF_NOTES"
+          } >> "$GITHUB_OUTPUT"
+
+      - if: steps.ver.outputs.skip != 'true'
+        run: pnpm -C app install --frozen-lockfile
+      - if: steps.ver.outputs.skip != 'true'
+        run: pnpm -C app build
+      - if: steps.ver.outputs.skip != 'true'
+        run: cargo test --manifest-path app/Cargo.toml --workspace
+
+      - if: steps.ver.outputs.skip != 'true'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          # The signing key has no password (GitHub cannot store an empty secret, so it is set here).
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        with:
+          projectPath: app
+          tauriScript: pnpm tauri
+          tagName: v${{ steps.ver.outputs.version }}
+          releaseName: Mikro MK3 Host v${{ steps.ver.outputs.version }}
+          releaseBody: ${{ steps.ver.outputs.notes }}
+          releaseCommitish: ${{ steps.ver.outputs.sha }}
+          releaseDraft: false
+          prerelease: false
+          includeUpdaterJson: true

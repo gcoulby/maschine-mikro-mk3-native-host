@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            app/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -C app install --frozen-lockfile
+      - run: pnpm -C app build
+      - run: cargo test --manifest-path app/Cargo.toml --workspace
+      # Warns (without failing) when the PR has no changeset; docs-only PRs don't need one.
+      - name: Changesets pending
+        continue-on-error: true
+        shell: bash
+        run: pnpm exec changeset status

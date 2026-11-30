@@ -241,3 +241,9 @@ Next:
   (bit 25) held while pads 15/16 report. Replaying it through the engine
   (examples/replay_log.rs) applies the functions correctly. Still unresolved
   live; waiting on what the user sees on screen and in the log.
+
+## 2026-11-30 (release pipeline)
+
+- Added the updater (tauri-plugin-updater 2.12 / process 2.3: the newest that build on Rust 1.89; the npm packages are pinned to the same minor or `tauri build` refuses), changesets, and a release workflow on `master` modelled on mod-patcher. Local signed build produced the NSIS installer and its `.sig`.
+- Setting the `TAURI_SIGNING_PRIVATE_KEY` repo secret from this session was blocked by the permission classifier; it has to be set by hand before the first release.
+- `changeset init` is interactive (and hangs non-interactively); the config was written by hand.

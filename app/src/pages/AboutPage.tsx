@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
-import { FolderOpen, RotateCcw } from "lucide-react";
+import { FolderOpen, RefreshCw, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader, Section } from "@/components/fields";
 import type { Mikro } from "@/hooks/useMikro";
+import type { AppUpdate } from "@/hooks/useAppUpdate";
 import { api } from "@/lib/api";
 import type { About } from "@/lib/types";
 
-export function AboutPage({ m }: { m: Mikro }) {
+export function AboutPage({ m, upd }: { m: Mikro; upd: AppUpdate }) {
   const [about, setAbout] = useState<About | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   useEffect(() => {
@@ -34,9 +35,15 @@ export function AboutPage({ m }: { m: Mikro }) {
               {dev?.state === "connected" ? `Maschine Mikro MK3 · 17CC:1700${dev.serial ? ` · ${dev.serial}` : ""}` : "not connected"}
             </dd>
           </dl>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Button variant="outline" size="sm" onClick={upd.recheck}>
+              <RefreshCw className="size-3.5" /> Check for updates
+            </Button>
+            <span className="text-xs text-muted-foreground">{upd.status}</span>
+          </div>
           <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
             Talks to the Mikro MK3 directly over its HID interface in native mode. It only sends the LED and display reports and never writes to
-            firmware. It makes no network connections and collects no telemetry.
+            firmware. Its only network connection is the update check, which reads the latest release from GitHub when it starts. It collects no telemetry.
           </p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             Not affiliated with Native Instruments. Maschine is a trademark of Native Instruments GmbH.

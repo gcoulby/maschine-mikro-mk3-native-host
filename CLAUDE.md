@@ -90,7 +90,7 @@ For each report or message, record:
 - Key bindings live in a plain config file (TOML or JSON) the user can edit. Support shift layers, since the Mikro has few buttons.
 - The app must cope with the device being unplugged and replugged, and with the NI software already holding the device. Detect that and tell the user plainly instead of failing silently.
 - LED and display output should be rate-limited and batched.
-- No telemetry, no network calls.
+- No telemetry. The only network call is the updater checking the latest GitHub release (`latest.json`). Add no others.
 
 ## How to work with me
 
@@ -99,3 +99,28 @@ For each report or message, record:
 - Show hex with offsets. Do not describe bytes in prose when a table is clearer.
 - Keep commits small and named after what was learned or built.
 - Update `docs/findings-log.md` at the end of each session, including failed attempts.
+
+## Making changes and releasing
+
+`master` is the release branch: every push to it can publish a release that installed copies offer as an update. Work like this:
+
+1. **Branch** for anything non-trivial (`git switch -c <topic>`). Commit small, named after what was learned or built.
+2. **Test before committing:** `pnpm test` (core tests), plus `pnpm -C app build` if the UI changed. For device-facing changes, say what was and wasn't checked on hardware.
+3. **Add a changeset** for anything a user would notice. Write a file in `.changeset/` (any name, `.md`). Don't run `pnpm changeset`, it prompts:
+   ```md
+   ---
+   "mikro-mk3": minor
+   ---
+
+   One or two sentences, written for users: what changed and how to use it.
+   ```
+   `patch` = fixes and small tweaks, `minor` = new features, `major` = breaking changes to config/session files. One changeset per user-visible change; several per commit is fine. Docs-, captures- and research-only changes need none.
+4. **Don't bump versions or edit `CHANGELOG.md` by hand.** CI does it: on push to `master`, `.github/workflows/release.yml` runs `pnpm run version` (changesets → version + CHANGELOG, then `tools/sync-version.mjs` copies the version into `app/package.json`, `app/src-tauri/tauri.conf.json` and `app/Cargo.toml`), commits that back, and builds, signs and publishes `v<version>` with `latest.json`.
+5. **Push or merge to `master` only when the user asks.** That is a public release.
+
+Release plumbing, so it isn't broken by accident:
+
+- Updater signing key: `~/.tauri/mikro-mk3.key` (no password), public key in `tauri.conf.json` → `plugins.updater.pubkey`. The private key is the repo secret `TAURI_SIGNING_PRIVATE_KEY`. Never commit it. Losing it means installed copies can't update.
+- Tauri plugin versions must match on both sides: the npm `@tauri-apps/plugin-*` major.minor must equal the Rust `tauri-plugin-*` crate, which Rust 1.89 caps (`tauri build` fails on a mismatch).
+- `.github/workflows/ci.yml` runs the build and tests on pull requests.
+

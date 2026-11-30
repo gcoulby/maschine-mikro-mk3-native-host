@@ -25,7 +25,26 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.ico"]
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEQ1MUM2MEUxRDk1Qzc3MUYKUldRZmQxelo0V0FjMVFyNm5SZ1hMQTF5ZTE0OGhrYnNCT2FIeGVNWm8vSUJnUHNOcHg5QjJKd3UK",
+      "endpoints": [
+        "https://github.com/gcoulby/maschine-mikro-mk3-native-host/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }
