@@ -1,0 +1,11 @@
+﻿09:41:52.928  Mikro HID interface: USB\VID_17CC&PID_1700&MI_00\A&2D47AAC3&0&0000
+09:41:52.936  NIHardwareService: Running
+09:41:52.951  NI processes: NIHardwareAccessibilityHelper, NIHardwareService, NIHostIntegrationAgent, NisSrv
+09:41:52.970  Using root hub \\.\USBPcap3 (given)
+09:41:52.978  == phase replug (30 s, restartHid=False)
+09:41:53.007  capture start [replug] \\.\USBPcap3 pid=25736 -> P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\replug_20261130_094152.pcapng
+09:41:55.141  BEEP: go (do the action now)
+09:42:25.798  capture stop  [replug] P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\replug_20261130_094152.pcapng (1333289 bytes)
+09:42:26.411  BEEP: phase done
+09:42:27.783  Mikro HID interface after run: OK
+09:42:27.786  done

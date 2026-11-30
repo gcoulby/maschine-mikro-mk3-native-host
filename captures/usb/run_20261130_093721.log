@@ -1,0 +1,40 @@
+﻿09:37:21.937  Mikro HID interface: USB\VID_17CC&PID_1700&MI_00\A&2D47AAC3&0&0000
+09:37:21.947  NIHardwareService: Running
+09:37:21.976  NI processes: NIHardwareAccessibilityHelper, NIHardwareService, NIHostIntegrationAgent, NisSrv
+---- extcap-config \\.\USBPcap4 ----
+
+---- extcap-config \\.\USBPcap5 ----
+
+---- extcap-config \\.\USBPcap1 ----
+
+---- extcap-config \\.\USBPcap2 ----
+
+---- extcap-config \\.\USBPcap3 ----
+
+09:37:22.038  Could not pin Mikro to one root hub (matches: ). Capturing ALL: \\.\USBPcap4,\\.\USBPcap5,\\.\USBPcap1,\\.\USBPcap2,\\.\USBPcap3
+09:37:22.049  == phase plugin_handshake (20 s, restartHid=True)
+09:37:22.077  capture start [plugin_handshake] \\.\USBPcap4 pid=10432 -> P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\plugin_handshake_USBPcap4_20261130_093722.pcapng
+09:37:22.090  capture start [plugin_handshake] \\.\USBPcap5 pid=23700 -> P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\plugin_handshake_USBPcap5_20261130_093722.pcapng
+09:37:22.100  capture start [plugin_handshake] \\.\USBPcap1 pid=8608 -> P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\plugin_handshake_USBPcap1_20261130_093722.pcapng
+09:37:22.108  capture start [plugin_handshake] \\.\USBPcap2 pid=41656 -> P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\plugin_handshake_USBPcap2_20261130_093722.pcapng
+09:37:22.118  capture start [plugin_handshake] \\.\USBPcap3 pid=49252 -> P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\plugin_handshake_USBPcap3_20261130_093722.pcapng
+09:37:26.643  ACTION: pnputil /restart-device "USB\VID_17CC&PID_1700&MI_00\A&2D47AAC3&0&0000"
+09:37:32.017  pnputil: Microsoft PnP Utility | Restarting device:         USB\VID_17CC&PID_1700&MI_00\a&2d47aac3&0&0000 | System reboot is needed to complete configuration operations!
+09:37:52.776  capture stop  [plugin_handshake] P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\plugin_handshake_USBPcap4_20261130_093722.pcapng (24 bytes)
+09:37:52.813  capture stop  [plugin_handshake] P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\plugin_handshake_USBPcap5_20261130_093722.pcapng (89498 bytes)
+09:37:52.822  capture stop  [plugin_handshake] P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\plugin_handshake_USBPcap1_20261130_093722.pcapng (24 bytes)
+09:37:52.831  capture stop  [plugin_handshake] P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\plugin_handshake_USBPcap2_20261130_093722.pcapng (24 bytes)
+09:37:52.841  capture stop  [plugin_handshake] P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\plugin_handshake_USBPcap3_20261130_093722.pcapng (1132259 bytes)
+09:37:52.844  == phase idle_ni_service (30 s, restartHid=False)
+09:37:52.858  capture start [idle_ni_service] \\.\USBPcap4 pid=40836 -> P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\idle_ni_service_USBPcap4_20261130_093752.pcapng
+09:37:52.871  capture start [idle_ni_service] \\.\USBPcap5 pid=14088 -> P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\idle_ni_service_USBPcap5_20261130_093752.pcapng
+09:37:52.884  capture start [idle_ni_service] \\.\USBPcap1 pid=44432 -> P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\idle_ni_service_USBPcap1_20261130_093752.pcapng
+09:37:52.896  capture start [idle_ni_service] \\.\USBPcap2 pid=48484 -> P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\idle_ni_service_USBPcap2_20261130_093752.pcapng
+09:37:52.908  capture start [idle_ni_service] \\.\USBPcap3 pid=13168 -> P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\idle_ni_service_USBPcap3_20261130_093752.pcapng
+09:38:25.143  capture stop  [idle_ni_service] P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\idle_ni_service_USBPcap4_20261130_093752.pcapng (24 bytes)
+09:38:25.153  capture stop  [idle_ni_service] P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\idle_ni_service_USBPcap5_20261130_093752.pcapng (94194 bytes)
+09:38:25.161  capture stop  [idle_ni_service] P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\idle_ni_service_USBPcap1_20261130_093752.pcapng (24 bytes)
+09:38:25.169  capture stop  [idle_ni_service] P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\idle_ni_service_USBPcap2_20261130_093752.pcapng (24 bytes)
+09:38:25.177  capture stop  [idle_ni_service] P:\04_Computer_Science\_vibes\mikro-mk3\captures\usb\idle_ni_service_USBPcap3_20261130_093752.pcapng (120896 bytes)
+09:38:25.549  Mikro HID interface after run: OK
+09:38:25.551  done
