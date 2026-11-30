@@ -343,7 +343,7 @@ function StepGrid({ m, s, t }: { m: Mikro; s: Session; t: PerformView | null }) 
   return (
     <Section
       title={`Pattern ${g.pattern + 1} · group ${GROUPS[s.group]}`}
-      description="Click to toggle steps. The focused sound is highlighted; recorded keyboard notes show as dots."
+      description="Click to toggle steps. On the Mikro: tap a step, then turn the encoder to set its note; LEFT/RIGHT for velocity, position, length."
       action={
         <div className="flex items-center gap-1.5">
           <Select value={String(pat.length / BAR)} onValueChange={(v) => m.perform({ cmd: "set_length", value: Number(v) })}>
@@ -386,7 +386,7 @@ function StepGrid({ m, s, t }: { m: Mikro; s: Session; t: PerformView | null }) 
       <div className="overflow-x-auto rounded-md border">
         <div className="min-w-max p-1.5">
           {Array.from({ length: 16 }, (_, k) => 15 - k).map((sound) => {
-            const pitched = pat.events.some((e) => e.sound === sound && e.note != null);
+            const pitched = pat.events.some((e) => e.sound === sound && e.keys);
             return (
               <div key={sound} className="flex items-center gap-1 py-px">
                 <button

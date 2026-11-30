@@ -36,6 +36,9 @@ const C_CYAN: u8 = 9;
 const C_BLUE: u8 = 11;
 const C_VIOLET: u8 = 13;
 
+/// What the encoder edits on a selected step (LEFT/RIGHT to change).
+const STEP_PARAMS: [Param; 4] = [Param::EvTune, Param::EvVel, Param::EvPos, Param::EvLen];
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Lv {
     Off,
@@ -223,6 +226,11 @@ pub struct Perform {
     quick: Option<Quick>,
     focus: Option<Param>,
     control: Option<usize>,
+    /// Step selected for editing in Step mode (tick), and what the encoder edits.
+    step_sel: Option<u32>,
+    step_param: usize,
+    /// Pad notes (with transpose) cached from the config for the screen.
+    pad_notes_cache: [u8; 16],
     page: usize,
     dup_src: Option<u8>,
     arp_idx: usize,
@@ -284,6 +292,9 @@ impl Perform {
             quick: None,
             focus: None,
             control: None,
+            step_sel: None,
+            step_param: 0,
+            pad_notes_cache: [36; 16],
             page: 0,
             dup_src: None,
             arp_idx: 0,
@@ -341,11 +352,11 @@ impl Perform {
     }
 
     // ---- channels / notes -------------------------------------------------
-    fn out_g(&self, cfg: &Config, g: usize, sound: u8, note: Option<u8>) -> (u8, u8) {
+    fn out_g(&self, cfg: &Config, g: usize, sound: u8, note: Option<u8>, keys: bool) -> (u8, u8) {
         let grp = &self.s.groups[g];
         let ch = match cfg.midi.routing {
             Routing::Split => {
-                if note.is_none() {
+                if !keys {
                     grp.channel
                 } else {
                     grp.keys_channel
@@ -358,7 +369,7 @@ impl Perform {
         (ch.clamp(1, 16) - 1, n)
     }
     fn out(&self, cfg: &Config, sound: u8, note: Option<u8>) -> (u8, u8) {
-        self.out_g(cfg, self.s.group, sound, note)
+        self.out_g(cfg, self.s.group, sound, note, note.is_some())
     }
     fn pad_note(&self, cfg: &Config, sound: u8) -> u8 {
         clamp7(cfg.pads.notes[sound as usize & 15] as i32 + self.s.pad_transpose as i32)
@@ -392,8 +403,9 @@ impl Perform {
         fx.push(Effect::Midi(vec![0x80 | ch, n, 0]));
     }
     /// Note with a scheduled off after `len` ticks.
-    fn timed(&mut self, cfg: &Config, g: usize, sound: u8, note: Option<u8>, vel: u8, len: f64, fx: &mut Vec<Effect>) {
-        let (ch, n) = self.out_g(cfg, g, sound, note);
+    #[allow(clippy::too_many_arguments)]
+    fn timed(&mut self, cfg: &Config, g: usize, sound: u8, note: Option<u8>, keys: bool, vel: u8, len: f64, fx: &mut Vec<Effect>) {
+        let (ch, n) = self.out_g(cfg, g, sound, note, keys);
         self.raw_on(ch, n, vel, fx);
         self.pending_offs.push((self.abs + len.max(1.0), ch, n));
         if g == self.s.group {
@@ -452,7 +464,7 @@ impl Perform {
         if ahead > 0.0 && ahead < len as f64 / 2.0 {
             self.skip.push((group, tick, sound, note));
         }
-        self.s.current_mut().events.push(Event { tick, len: 0, sound, note, vel });
+        self.s.current_mut().events.push(Event { tick, len: 0, sound, note, vel, keys: note.is_some() });
         self.rec_open.push(RecOpen { group, sound, note, tick, start_abs: self.abs });
         self.changed();
     }
@@ -636,6 +648,9 @@ impl Perform {
     // ---- clock -------------------------------------------------------------
     pub fn tick(&mut self, cfg: &Config, now: Instant) -> Vec<Effect> {
         let mut fx = Vec::new();
+        for i in 0..16 {
+            self.pad_notes_cache[i] = self.pad_note(cfg, i as u8);
+        }
         let dt = self.last.map_or(0.0, |l| now.duration_since(l).as_secs_f64()).min(0.25);
         self.last = Some(now);
         let prev = self.abs;
@@ -755,7 +770,7 @@ impl Perform {
                     continue;
                 }
                 let l = if e.len == 0 { grid } else { e.len };
-                self.timed(cfg, gi, e.sound, e.note, e.vel, l as f64 * GATE, fx);
+                self.timed(cfg, gi, e.sound, e.note, e.keys, e.vel, l as f64 * GATE, fx);
             }
             for a in autos {
                 if self.is_touched(a.ch, a.cc) {
@@ -800,7 +815,7 @@ impl Perform {
         let pitched = pool.iter().any(|(_, n)| n.is_some());
         if !pitched {
             for (s, n) in pool {
-                self.timed(cfg, g, s, n, vel, rate * GATE, fx);
+                self.timed(cfg, g, s, n, n.is_some(), vel, rate * GATE, fx);
                 self.record_timed(cfg, s, n, vel, (rate * GATE) as u32);
             }
             return;
@@ -829,7 +844,7 @@ impl Perform {
         };
         self.arp_idx = self.arp_idx.wrapping_add(1);
         for (s, n) in pick {
-            self.timed(cfg, g, s, n, vel, rate * GATE, fx);
+            self.timed(cfg, g, s, n, n.is_some(), vel, rate * GATE, fx);
             self.record_timed(cfg, s, n, vel, (rate * GATE) as u32);
         }
     }
@@ -1039,7 +1054,10 @@ impl Perform {
         let before = p.events.len();
         p.events.retain(|e| !(e.sound == sound && e.tick >= tick && e.tick < tick + grid));
         if p.events.len() == before {
-            p.events.push(Event { tick, len: grid, sound, note: None, vel });
+            p.events.push(Event { tick, len: grid, sound, note: None, vel, keys: false });
+            self.step_sel = Some(tick);
+        } else if self.step_sel == Some(tick) {
+            self.step_sel = None;
         }
         self.changed();
     }
@@ -1179,7 +1197,7 @@ impl Perform {
             for k in 0..steps {
                 if self.rand() % 100 < density {
                     let vel = 70 + (self.rand() % 58) as u8;
-                    added.push(Event { tick: k * grid, len: grid, sound, note: None, vel });
+                    added.push(Event { tick: k * grid, len: grid, sound, note: None, vel, keys: false });
                 }
             }
             self.s.current_mut().events.extend(added);
@@ -1370,6 +1388,7 @@ impl Perform {
             ("pad_mode", _) => self.set_mode(PadMode::Pad),
             ("keyboard", _) => self.set_mode(PadMode::Keyboard),
             ("chords", _) => self.set_mode(PadMode::Chords),
+            ("step", _) if self.s.mode == PadMode::Step && self.step_sel.is_some() => self.step_sel = None,
             ("step", _) => self.set_mode(PadMode::Step),
             ("fixed_vel", _) => {
                 if self.shift {
@@ -1416,6 +1435,8 @@ impl Perform {
             ("volume", _) => self.toggle_quick(Quick::Volume),
             ("swing", _) => self.toggle_quick(Quick::Swing),
             ("tempo", _) => self.toggle_quick(Quick::Tempo),
+            ("left", _) if self.editing_step() => self.step_param = self.step_param.saturating_sub(1),
+            ("right", _) if self.editing_step() => self.step_param = (self.step_param + 1).min(3),
             ("left", _) => self.page = self.page.saturating_sub(1),
             ("right", _) => self.page = (self.page + 1).min(self.pages().len().saturating_sub(1)),
             ("pitch", _) => self.set_strip(cfg, StripFn::Pitch, fx),
@@ -1517,6 +1538,7 @@ impl Perform {
     }
 
     fn set_mode(&mut self, m: PadMode) {
+        self.step_sel = None;
         self.s.mode = m;
         if m != PadMode::Pad {
             self.s.sixteen_vel = false;
@@ -1626,15 +1648,24 @@ impl Perform {
             return;
         }
         let held_steps: Vec<u32> = self.holds.iter().filter_map(|h| if let Hold::Step(t) = h { Some(*t) } else { None }).collect();
-        if !held_steps.is_empty() {
+        let step_targets = if !held_steps.is_empty() {
+            held_steps
+        } else if self.editing_step() && self.quick.is_none() && !self.repeat_held && !self.erase {
+            vec![self.step_sel.unwrap_or(0)]
+        } else {
+            vec![]
+        };
+        if !step_targets.is_empty() {
             let grid = self.grid();
             let kind = match self.quick {
+                Some(Quick::Volume) => Param::EvVel,
                 Some(Quick::Swing) => Param::EvPos,
                 Some(Quick::Tempo) => Param::EvTune,
-                _ => Param::EvVel,
+                None => STEP_PARAMS[self.step_param.min(3)],
             };
             let sel = self.sel();
-            self.edit_events(&move |e: &Event| e.sound == sel && held_steps.iter().any(|&t| e.tick >= t && e.tick < t + grid), kind, d);
+            let base = self.pad_note(cfg, sel);
+            self.edit_events(&move |e: &Event| e.sound == sel && step_targets.iter().any(|&t| e.tick >= t && e.tick < t + grid), kind, d, base);
             return;
         }
         if self.repeat_held {
@@ -1700,17 +1731,17 @@ impl Perform {
         }
         if matches!(p, Param::EvPos | Param::EvTune | Param::EvVel | Param::EvLen) {
             let sel = self.sel();
-            self.edit_events(&move |e: &Event| e.sound == sel, p, d);
+            let base = self.pad_note(cfg, sel);
+            self.edit_events(&move |e: &Event| e.sound == sel, p, d, base);
             return;
         }
         self.edit_param(p, d);
         self.changed();
     }
 
-    fn edit_events(&mut self, filter: &dyn Fn(&Event) -> bool, kind: Param, d: i32) {
+    fn edit_events(&mut self, filter: &dyn Fn(&Event) -> bool, kind: Param, d: i32, base: u8) {
         let grid = self.grid() as i32;
         let len = self.length() as i32;
-        let base = 60u8.saturating_add(self.sel());
         let fine = self.shift;
         let mut shown = String::new();
         let mut count = 0;
@@ -1730,7 +1761,7 @@ impl Perform {
                 Param::EvLen => {
                     let step = if fine { 1 } else { (grid / 4).max(1) };
                     e.len = (e.len as i32 + d * step).clamp(1, len) as u32;
-                    shown = format!("{} TICKS", e.len);
+                    shown = Self::len_text(e.len, grid as u32);
                 }
                 _ => {
                     e.vel = (e.vel as i32 + d * 2).clamp(1, 127) as u8;
@@ -1750,6 +1781,47 @@ impl Perform {
         } else {
             self.msg("NO NOTES", label);
         }
+    }
+
+    /// A step is selected in Step mode and still exists.
+    fn editing_step(&self) -> bool {
+        let Some(t) = self.step_sel else { return false };
+        if self.s.mode != PadMode::Step || self.control.is_some() || self.latch.is_some() {
+            return false;
+        }
+        let grid = self.grid();
+        let sel = self.sel();
+        self.s.current().events.iter().any(|e| e.sound == sel && e.tick >= t && e.tick < t + grid)
+    }
+
+    fn len_text(len: u32, grid: u32) -> String {
+        if len % grid == 0 {
+            let n = len / grid;
+            format!("{n} STEP{}", if n == 1 { "" } else { "S" })
+        } else {
+            format!("{:.2} STEPS", len as f32 / grid as f32)
+        }
+    }
+
+    /// Screen text for the selected step: (value, "< STEP n PARAM >").
+    fn step_text(&self) -> (String, String) {
+        let t = self.step_sel.unwrap_or(0);
+        let grid = self.grid();
+        let sel = self.sel();
+        let e = self.s.current().events.iter().find(|e| e.sound == sel && e.tick >= t && e.tick < t + grid);
+        let Some(e) = e else { return (String::new(), String::new()) };
+        let k = self.step_param.min(3);
+        let (v, name) = match k {
+            0 => {
+                // Pad note without config here: show the stored note, or "PAD" for the sound's own note.
+                (note_name(e.note.unwrap_or(self.pad_notes_cache[sel as usize & 15])), "NOTE")
+            }
+            1 => (e.vel.to_string(), "VELOCITY"),
+            2 => (format!("{:+}", e.tick as i32 - t as i32), "POSITION"),
+            _ => (Self::len_text(e.len, grid), "LENGTH"),
+        };
+        let label = format!("{}STEP {} {name}{}", if k > 0 { "< " } else { "" }, t / grid + 1, if k < 3 { " >" } else { "" });
+        (v, label)
     }
 
     fn pages(&self) -> Vec<Param> {
@@ -2298,6 +2370,8 @@ impl Perform {
                             (gc, Lv::Off)
                         } else if play_step == Some(step) {
                             (C_WHITE, Lv::Bright)
+                        } else if self.step_sel == Some(tick) && self.editing_step() {
+                            (C_WHITE, Lv::Mid)
                         } else if pat.events.iter().any(|e| e.sound == sel && e.tick >= tick && e.tick < tick + grid) {
                             (gc, Lv::Bright)
                         } else if step % 4 == 0 {
@@ -2452,6 +2526,8 @@ impl Perform {
             (self.s.scene.map(|s| format!("SCENE {}", s + 1)).unwrap_or("NO SCENE".into()), "EMPTY PAD: STORE".into())
         } else if let Some(p) = self.focus {
             self.param_text(p)
+        } else if self.editing_step() {
+            self.step_text()
         } else {
             let pages = self.pages();
             let i = self.page.min(pages.len().saturating_sub(1));
@@ -2715,6 +2791,34 @@ mod tests {
             p.button_led(&c, "tap", false) == c.leds.button_on
         });
         assert!(lit);
+    }
+
+    #[test]
+    fn step_tap_then_encoder_tunes_on_drum_channel() {
+        let (mut p, c) = p();
+        press(&mut p, &c, "step");
+        let mut fx = vec![];
+        p.pad_down(&c, 4, 100, &mut fx); // step 5
+        p.pad_up(4, &mut fx);
+        p.encoder(&c, 3, &mut fx); // note +3
+        let e = &p.s.current().events[0];
+        assert_eq!((e.note, e.keys), (Some(39), false));
+        assert_eq!(p.step_text().1, "STEP 5 NOTE >");
+        // plays on the drum channel (group A channel 1), not keys channel 9
+        let t0 = Instant::now();
+        p.tick(&c, t0);
+        let mut fx = vec![];
+        p.button(&c, "play", true, t0, &mut fx);
+        let mut fx = vec![];
+        for k in 1..=70 {
+            fx.extend(p.tick(&c, t0 + Duration::from_millis(k * 10)));
+        }
+        assert!(midi(&fx).contains(&vec![0x90, 39, 100]), "{:?}", midi(&fx));
+        // RIGHT -> velocity
+        let mut fx = vec![];
+        p.button(&c, "right", true, t0, &mut fx);
+        p.encoder(&c, -5, &mut fx);
+        assert_eq!(p.s.current().events[0].vel, 90);
     }
 
     #[test]

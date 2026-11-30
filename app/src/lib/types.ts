@@ -58,6 +58,7 @@ export interface NoteEvent {
   sound: number;
   note?: number;
   vel: number;
+  keys?: boolean;
 }
 
 export interface Pattern {

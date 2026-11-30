@@ -45,6 +45,14 @@ pub struct Event {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub note: Option<u8>,
     pub vel: u8,
+    /// Played in Keyboard/Chords (goes to the keys channel in split routing).
+    /// A tuned drum step has a note but stays on the drum channel.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub keys: bool,
+}
+
+fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 /// Recorded controller movement (AUTO). `cc` 128 = pitch bend (value 0..16383).
