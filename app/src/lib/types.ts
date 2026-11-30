@@ -129,6 +129,8 @@ export interface PerformView {
   midi_mode: boolean;
   /** 128 x 4 bytes, page format, bit 0 = top, 1 = lit. */
   screen: number[];
+  /** Note each pad (sound 0..15) plays now, transpose included. */
+  pad_labels: string[];
 }
 
 export type PerformCmd =

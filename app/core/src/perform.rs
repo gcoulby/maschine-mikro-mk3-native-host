@@ -146,6 +146,8 @@ pub struct PerformView {
     pub midi_mode: bool,
     /// The device screen, page format (128 x 4 bytes, bit 0 = top, 1 = lit).
     pub screen: Vec<u8>,
+    /// What each pad (sound 0..16) plays right now, transpose included.
+    pub pad_labels: Vec<String>,
 }
 
 /// Commands from the UI.
@@ -2126,7 +2128,19 @@ impl Perform {
             lock: self.lock.is_some(),
             midi_mode: self.midi_mode,
             screen: self.display().pages.to_vec(),
+            pad_labels: (0..16).map(|i| self.pad_label(i)).collect(),
         }
+    }
+
+    /// Note name pad `i` plays in the current mode (chords: the chord root).
+    fn pad_label(&self, i: usize) -> String {
+        let s = &self.s;
+        let n = match s.mode {
+            PadMode::Pad | PadMode::Step => Some(self.pad_notes_cache[if s.sixteen_vel { self.sel() as usize & 15 } else { i }]),
+            PadMode::Keyboard => scale_note(s.root, s.scale, i),
+            PadMode::Chords => chord_notes(s.root, s.scale, s.chord_mode, s.chord_type, s.chord_set, i).first().copied(),
+        };
+        n.map(note_name).unwrap_or_default()
     }
 
     // ---- LEDs ---------------------------------------------------------------------

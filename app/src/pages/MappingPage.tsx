@@ -152,7 +152,7 @@ function DeviceMap({ m, layer, selected, onSelect }: {
                   <span className="absolute inset-x-0 bottom-0 bg-foreground/80" style={{ height: `${(v / 4095) * 100}%` }} />
                   <span className="relative flex h-full flex-col justify-between p-1.5 text-white mix-blend-difference">
                     <span className="text-[11px] font-semibold">{n}</span>
-                    <span className="font-mono text-[10px] opacity-80">{noteName(c.pads.notes[n - 1])}</span>
+                    <span className="font-mono text-[10px] opacity-80">{s.transport?.pad_labels?.[n - 1] ?? noteName(c.pads.notes[n - 1])}</span>
                   </span>
                 </button>
               );
