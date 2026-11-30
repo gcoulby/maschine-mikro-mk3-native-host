@@ -34,5 +34,5 @@ Version, a **Check for updates** button and the settings file location. Updates 
 
 ## Settings files
 
-- Settings: `%APPDATA%\mikro-mk3\config.toml`, plain text. The app reloads it when you save.
+- Settings: `%APPDATA%\mikro-mk3\config.toml` on Windows, `~/Library/Application Support/mikro-mk3/config.toml` on macOS. Plain text; the app reloads it when you save.
 - Patterns, groups and scenes: `session.json` beside it.

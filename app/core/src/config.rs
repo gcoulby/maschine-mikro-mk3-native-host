@@ -411,8 +411,12 @@ impl Config {
     }
 
     pub fn path() -> PathBuf {
-        let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
-        base.join("mikro-mk3").join("config.toml")
+        // Windows: %APPDATA%\mikro-mk3. macOS: ~/Library/Application Support/mikro-mk3.
+        #[cfg(target_os = "macos")]
+        let base = std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"));
+        #[cfg(not(target_os = "macos"))]
+        let base = std::env::var_os("APPDATA").map(PathBuf::from);
+        base.unwrap_or_else(|| PathBuf::from(".")).join("mikro-mk3").join("config.toml")
     }
 
     /// Load from disk, creating the file with defaults if it does not exist.

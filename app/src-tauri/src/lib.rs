@@ -76,13 +76,23 @@ fn about() -> About {
     About { version: env!("CARGO_PKG_VERSION"), tauri: tauri::VERSION, config_path: Config::path().display().to_string() }
 }
 
-/// Show the config file in Explorer.
+/// Show the config file in Explorer (Finder on macOS).
 #[tauri::command]
 fn reveal_config() -> Result<(), String> {
     let path = Config::path();
-    std::process::Command::new("explorer.exe")
-        .arg(format!("/select,{}", path.display()))
-        .spawn()
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("open");
+        c.arg("-R").arg(&path);
+        c
+    };
+    #[cfg(not(target_os = "macos"))]
+    let mut cmd = {
+        let mut c = std::process::Command::new("explorer.exe");
+        c.arg(format!("/select,{}", path.display()));
+        c
+    };
+    cmd.spawn()
         .map(|_| ())
         .map_err(|e| e.to_string())
 }

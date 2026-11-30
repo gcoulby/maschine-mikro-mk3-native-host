@@ -4,7 +4,7 @@
 >
 > **The Mikro's firmware is never touched.** The app only sends the two messages that set the lights and draw the screen, the same ones Native Instruments' own software sends. It never writes to firmware, flash or the bootloader, and it does not change the device in any way. Unplug it and it behaves exactly as before.
 
-A standalone Windows app that drives the Native Instruments **Maschine Mikro MK3** in its native mode, with no NI software running, and turns it into a MIDI controller that feels like Maschine in any DAW, VCV Rack or synth.
+A standalone Windows (and, new and untested, macOS) app that drives the Native Instruments **Maschine Mikro MK3** in its native mode, with no NI software running, and turns it into a MIDI controller that feels like Maschine in any DAW, VCV Rack or synth.
 
 You get the pads, step sequencer, chords, groups, scenes, note repeat, screen and coloured LEDs you'd have in Maschine. The difference is that it plays whatever is listening on a MIDI port instead of Maschine's sampler.
 
@@ -24,9 +24,9 @@ It is also a reverse-engineering project. [`docs/protocol.md`](docs/protocol.md)
 
 ## Install
 
-1. Download the latest `Mikro MK3_x.y.z_x64-setup.exe` from [Releases](../../releases/latest) and run it.
+1. Download from [Releases](../../releases/latest): the `-setup.exe` on Windows, or the `.dmg` on macOS 11+ (not notarized: right-click › Open the first time; key shortcuts are Windows-only for now).
 2. Close Maschine 2 and Controller Editor. If they're running, they overwrite the lights and screen. NIHardwareService can stay installed.
-3. Get a virtual MIDI port so other apps can hear it. On Windows, install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) and add a port.
+3. Get a virtual MIDI port so other apps can hear it. On Windows, install [loopMIDI](https://www.tobias-erichsen.de/software/loopmidi.html) and add a port. On macOS, turn on the IAC Driver in Audio MIDI Setup.
 4. In the app, open **MIDI** and pick that port. Then select the same port as a MIDI input in your DAW or VCV Rack.
 
 The app checks GitHub for a new release when it starts, and also when you press **About → Check for updates**. Updates are signed and install with one click. That check is the app's only network connection, and there is no telemetry.
@@ -74,7 +74,7 @@ The app only ever sends the LED report (`0x80`) and the display report (`0xE0`).
 
 ## Releases
 
-Releases are automatic. Each change carries a [changeset](.changeset/README.md). Every push to `master` turns the pending changesets into a version bump and a [CHANGELOG](CHANGELOG.md) entry, then builds a signed installer and publishes it as a GitHub release.
+Releases are automatic, for Windows and macOS. Each change carries a [changeset](.changeset/README.md). Every push to `master` turns the pending changesets into a version bump and a [CHANGELOG](CHANGELOG.md) entry, then builds a signed installer and publishes it as a GitHub release.
 
 ## Licence
 

@@ -109,7 +109,8 @@ pub fn send(combo: &str, down: bool) -> Result<(), String> {
 
 #[cfg(not(windows))]
 pub fn send(combo: &str, _down: bool) -> Result<(), String> {
-    parse(combo).map(|_| ())
+    parse(combo)?;
+    Err("key shortcuts are Windows-only for now".into())
 }
 
 #[cfg(test)]

@@ -2,10 +2,15 @@ name: CI
 
 on:
   pull_request:
+  workflow_dispatch:
 
 jobs:
   test:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,12 +27,14 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: app
+          key: ${{ matrix.os }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm -C app install --frozen-lockfile
       - run: pnpm -C app build
       - run: cargo test --manifest-path app/Cargo.toml --workspace
       # Warns (without failing) when the PR has no changeset; docs-only PRs don't need one.
       - name: Changesets pending
+        if: matrix.os == 'windows-latest'
         continue-on-error: true
         shell: bash
         run: pnpm exec changeset status

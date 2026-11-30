@@ -1,12 +1,12 @@
 name: Release
 
 # Every push to master releases the app if there is something to release:
-#  1. Pending changesets (.changeset/*.md) are applied with `pnpm run version`: the version
-#     is bumped, CHANGELOG.md is written, the version is synced into the app, and the result
-#     is committed back to master.
-#  2. If no release exists for that version yet, the app is tested, built, signed and
-#     published as v<version> with latest.json, so installed copies offer the update.
-# A push with no changesets and an already-released version does nothing.
+#  1. version: pending changesets (.changeset/*.md) are applied with `pnpm run version` (version
+#     bump, CHANGELOG.md, version synced into the app) and committed back to master.
+#  2. build: if no release exists for that version yet, Windows and macOS are tested, built,
+#     signed for the updater and published to one release, v<version>, with a shared latest.json,
+#     so installed copies on both platforms offer the update.
+# Nothing happens until the TAURI_SIGNING_PRIVATE_KEY secret is set (the changesets are kept).
 on:
   push:
     branches: [master]
@@ -20,13 +20,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
-    runs-on: windows-latest
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.key.outputs.ok }}
+      version: ${{ steps.ver.outputs.version }}
+      sha: ${{ steps.ver.outputs.sha }}
+      skip: ${{ steps.ver.outputs.skip }}
+      notes: ${{ steps.ver.outputs.notes }}
     steps:
-      # Until the updater signing key is set as a repo secret, do nothing (and keep the changesets).
       - name: Check for the signing key
         id: key
-        shell: bash
         env:
           KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
@@ -36,7 +40,6 @@ jobs:
         if: steps.key.outputs.ok == 'true'
         with:
           fetch-depth: 0
-
       - uses: pnpm/action-setup@v4
         if: steps.key.outputs.ok == 'true'
       - uses: actions/setup-node@v4
@@ -44,22 +47,11 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-          cache-dependency-path: |
-            pnpm-lock.yaml
-            app/pnpm-lock.yaml
-      - uses: dtolnay/rust-toolchain@stable
-        if: steps.key.outputs.ok == 'true'
-      - uses: swatinem/rust-cache@v2
-        if: steps.key.outputs.ok == 'true'
-        with:
-          workspaces: app
-
       - run: pnpm install --frozen-lockfile
         if: steps.key.outputs.ok == 'true'
 
       - name: Apply changesets
         if: steps.key.outputs.ok == 'true'
-        shell: bash
         run: |
           if ls .changeset/*.md 2>/dev/null | grep -v README.md >/dev/null; then
             pnpm run version
@@ -71,10 +63,9 @@ jobs:
             git push origin HEAD:master
           fi
 
-      - name: Check for an existing release
-        if: steps.key.outputs.ok == 'true'
+      - name: Version, release notes, existing release
         id: ver
-        shell: bash
+        if: steps.key.outputs.ok == 'true'
         run: |
           V=$(node -p "require('./package.json').version")
           echo "version=$V" >> "$GITHUB_OUTPUT"
@@ -83,24 +74,52 @@ jobs:
             echo "v$V is already released, nothing to do."
             echo "skip=true" >> "$GITHUB_OUTPUT"
           fi
-          # Release notes: this version's section of CHANGELOG.md.
           {
             echo "notes<<EOF_NOTES"
             node tools/release-notes.mjs "$V"
             echo
-            echo "Download the installer below. Installed copies offer the update themselves."
+            echo "Windows: run the \`-setup.exe\`. macOS: open the \`.dmg\` (the app is not notarized: right-click it and choose Open the first time). Installed copies offer updates themselves."
             echo "EOF_NOTES"
           } >> "$GITHUB_OUTPUT"
 
-      - if: steps.key.outputs.ok == 'true' && steps.ver.outputs.skip != 'true'
-        run: pnpm -C app install --frozen-lockfile
-      - if: steps.key.outputs.ok == 'true' && steps.ver.outputs.skip != 'true'
-        run: pnpm -C app build
-      - if: steps.key.outputs.ok == 'true' && steps.ver.outputs.skip != 'true'
-        run: cargo test --manifest-path app/Cargo.toml --workspace
+  build:
+    needs: version
+    if: needs.version.outputs.ok == 'true' && needs.version.outputs.skip != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            args: ""
+            rust_targets: ""
+          - os: macos-latest
+            args: "--target universal-apple-darwin --bundles app,dmg"
+            rust_targets: "aarch64-apple-darwin,x86_64-apple-darwin"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.version.outputs.sha }}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app
+          key: ${{ matrix.os }}
+      - run: pnpm -C app install --frozen-lockfile
+      - run: pnpm -C app build
+      - run: cargo test --manifest-path app/Cargo.toml --workspace
 
-      - if: steps.key.outputs.ok == 'true' && steps.ver.outputs.skip != 'true'
-        uses: tauri-apps/tauri-action@v0
+      - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -109,10 +128,11 @@ jobs:
         with:
           projectPath: app
           tauriScript: pnpm tauri
-          tagName: v${{ steps.ver.outputs.version }}
-          releaseName: Mikro MK3 Host v${{ steps.ver.outputs.version }}
-          releaseBody: ${{ steps.ver.outputs.notes }}
-          releaseCommitish: ${{ steps.ver.outputs.sha }}
+          args: ${{ matrix.args }}
+          tagName: v${{ needs.version.outputs.version }}
+          releaseName: Mikro MK3 Host v${{ needs.version.outputs.version }}
+          releaseBody: ${{ needs.version.outputs.notes }}
+          releaseCommitish: ${{ needs.version.outputs.sha }}
           releaseDraft: false
           prerelease: false
           includeUpdaterJson: true

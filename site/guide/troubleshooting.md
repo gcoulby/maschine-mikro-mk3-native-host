@@ -8,4 +8,6 @@
 | Key shortcuts do nothing | They pause while the app window is in front. Click into your DAW. |
 | Screen says MIDI MODE | Press <kbd>SHIFT</kbd>+<kbd>MASCHINE</kbd> to return. |
 | Hits feel too soft or too hard | Adjust the curve and thresholds on the Pad feel page while watching the live reading. |
+| macOS: “can’t be opened” or “damaged” | The app isn’t notarized. Right-click it and choose Open, or run `xattr -cr "/Applications/Mikro MK3.app"`. |
+| macOS: the Mikro isn’t found | Allow the app under System Settings › Privacy & Security › Input Monitoring, then restart it. |
 | Something else | [Open an issue](https://github.com/gcoulby/maschine-mikro-mk3-native-host/issues) with what you pressed and what the activity log shows. |
