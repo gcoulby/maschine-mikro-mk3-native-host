@@ -326,12 +326,45 @@ off: 00 | 01 .. 39            | 40 .. 55            | 56 .. 80
 | 40–55 | LED offset = 40 + pad index (input `0x02` idx, row-major from the top-left) | pad 1 (idx 12) → 52, pad 2 (idx 13) → 53, pad 5 (idx 8) → 48. Selected pad = 10, pressed = 11, others = 1 (t=40.63–41.77). | CONFIRMED: NI capture plus echo demo, user reported correct pad lit. |
 | 56–80 | 25 LEDs, probably the touch strip | 56 went 1 → 10 on ENCODER PUSH (t=50.333). Replay S5 chased 56→80 and the echo demo followed the finger along the strip; user reported working. | CONFIRMED: touch strip, 25 LEDs |
 
-**Values.** Seen: 0, 1, 10, 11 on pads/strip; 124, 125, 127 on buttons.
-Descriptor range 0..127. The pattern fits `value = colour << 2 | brightness`
-(125 = colour 31 brightness 1, 127 = colour 31 brightness 3, 10/11 = colour 2
-brightness 2/3, 1 = colour 0 brightness 1). That reading is a lead from
-other NI devices, not evidence. HYPOTHESIS. Cheapest test: replay `0x80` with
-one pad at 0, 1, 2, 3, 4, 8, … and look.
+**Values (pads): `value = colour * 4 + brightness`.** CONFIRMED for pads on
+2026-11-30 with the app's LED colour test (Lights page; `Engine::set_led_test`).
+Pad N was set to `base + (N-1)*4 + b`, and the user reported the colours with a
+photo.
+- At b = 3 with base 0, the colour order matched the table below.
+- Base 64: value 67 was dark orange, and every value from 71 to 127 showed the
+  same yellow. This explains why 125–127 (the app's earlier defaults) are
+  yellow.
+- Changing b from 3 down to 0 made the pads **dimmer**, not off.
+- Value 0 is off (colour 0, b 0).
+
+| Index | Values | Colour (as seen) |
+|---|---|---|
+| 0 | 0–3 | white (0 = off) |
+| 1 | 4–7 | red |
+| 2 | 8–11 | red-orange |
+| 3 | 12–15 | light orange |
+| 4 | 16–19 | warm yellow / peach |
+| 5 | 20–23 | yellow |
+| 6 | 24–27 | lime (pale) |
+| 7 | 28–31 | green |
+| 8 | 32–35 | mint |
+| 9 | 36–39 | cyan |
+| 10 | 40–43 | turquoise / light blue |
+| 11 | 44–47 | blue |
+| 12 | 48–51 | plum (blue-violet) |
+| 13 | 52–55 | violet |
+| 14 | 56–59 | purple / pink |
+| 15 | 60–63 | magenta |
+| 16 | 64–67 | dark orange |
+| — | 68–127 | yellow (index above range) |
+
+This fits NI's capture: pad values 1 / 10 / 11 are colour 0 at b 1 and colour 2
+(orange) at b 2 / 3. The brightness levels in between, and the exact hues, are
+from a phone photo, so treat the names as approximate.
+
+Buttons (offsets 1–39) and the strip (offsets 56–80) are not tested yet. NI
+sent 124 / 125 / 127 to buttons, which looks like brightness on a single-colour
+LED. HYPOTHESIS.
 
 Startup sequence (t=17.22): one all-zero `0x80`, then all buttons = 125 and
 pads/strip = 1, then display frames, then small adjustments (off 7 → 127,

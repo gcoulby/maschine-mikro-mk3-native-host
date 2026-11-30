@@ -186,10 +186,10 @@ pub struct LedConfig {
     pub button_on: u8,
     /// Pad off (also unlit steps).
     pub pad_idle: u8,
-    /// Pad roles: available / in use, selected or root, playhead or active.
-    pub pad_dim: u8,
-    pub pad_mid: u8,
-    pub pad_bright: u8,
+    /// Colour index (0..=16, protocol.md 3.2) for each group A..H.
+    pub group_colours: [u8; 8],
+    /// Brightness step (0..=3) for dim / medium / bright pads.
+    pub pad_brightness: [u8; 3],
     /// Pad LED value by velocity quarter (soft .. hard).
     pub pad_levels: [u8; 4],
     pub strip_on: u8,
@@ -203,9 +203,8 @@ impl Default for LedConfig {
             button_bound: 125,
             button_on: 127,
             pad_idle: 0,
-            pad_dim: 125,
-            pad_mid: 126,
-            pad_bright: 127,
+            group_colours: [1, 3, 5, 7, 9, 11, 13, 15],
+            pad_brightness: [0, 1, 3],
             pad_levels: [124, 125, 126, 127],
             strip_on: 127,
             strip_idle: 125,
@@ -353,6 +352,12 @@ impl Config {
         }
         for v in self.control.ccs.iter_mut().chain(self.control.macro_ccs.iter_mut()) {
             *v = (*v).min(127);
+        }
+        for c in self.leds.group_colours.iter_mut() {
+            *c = (*c).min(crate::perform::MAX_COLOUR);
+        }
+        for b in self.leds.pad_brightness.iter_mut() {
+            *b = (*b).min(3);
         }
         self.transport.metronome_channel = self.transport.metronome_channel.clamp(1, 16);
         self.transport.metronome_note = self.transport.metronome_note.min(115);

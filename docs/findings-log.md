@@ -225,3 +225,19 @@ Next:
   1.0.14-rc and may need an Insider build (microsoft.github.io/MIDI/get-latest).
   loopMIDI is on winget as `TobiasErichsen.loopMIDI`. The user's config now
   points at Microsoft GS Wavetable Synth, which at least makes sound.
+
+## 2026-11-30: pad colour encoding confirmed
+
+- Ran the LED colour test (Lights page). Pads use value = colour*4 + brightness,
+  with 17 colours (0..16); values above 67 show yellow. Brightness steps 0..3
+  are dim..bright and never off. Table in protocol.md 3.2.
+- The app now colours pads:
+  - each group has its own colour (A red ... H magenta, configurable);
+  - pitch is coloured by octave: green at no shift, yellow/orange/red going
+    up (+1..+3), cyan/blue/violet going down (-1..-3);
+  - the step playhead and played notes flash white;
+  - SHIFT pads are colour-coded by function family.
+- SHIFT+pad: the input recording (session_20261130_153847) shows SHIFT
+  (bit 25) held while pads 15/16 report. Replaying it through the engine
+  (examples/replay_log.rs) applies the functions correctly. Still unresolved
+  live; waiting on what the user sees on screen and in the log.

@@ -535,7 +535,7 @@ mod tests {
         let t = Instant::now();
         e.handle(InputEvent::Pad { idx: 12, value: 4095 }, t);
         let l = e.leds();
-        assert_eq!(l[PAD_LED_BASE + 12], 127, "held pad bright");
+        assert_eq!(l[PAD_LED_BASE + 12], 7, "held pad: group A red (1) at brightness 3");
         let pad_mode = button_index("pad_mode").unwrap() as usize;
         assert_eq!(l[pad_mode], 127, "active pad mode lit");
         assert_eq!(l[STRIP_LED_BASE + 12], 125, "pitch bend centre marker");

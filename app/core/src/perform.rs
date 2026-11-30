@@ -25,6 +25,25 @@ const MESSAGE_TIME: Duration = Duration::from_millis(1200);
 const FLASH: Duration = Duration::from_millis(110);
 const TOUCH: Duration = Duration::from_millis(300);
 
+/// Pad colour indices (protocol.md 3.2, from the LED colour test).
+pub const MAX_COLOUR: u8 = 16;
+const C_WHITE: u8 = 0;
+const C_RED: u8 = 1;
+const C_ORANGE: u8 = 2;
+const C_YELLOW: u8 = 5;
+const C_GREEN: u8 = 7;
+const C_CYAN: u8 = 9;
+const C_BLUE: u8 = 11;
+const C_VIOLET: u8 = 13;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Lv {
+    Off,
+    Dim,
+    Mid,
+    Bright,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PadFn {
@@ -2109,162 +2128,196 @@ impl Perform {
         self.flash_note.iter().any(|(m, t)| *m == n && now.duration_since(*t) < FLASH)
     }
 
+    /// Pad LED value for a colour index and level (protocol.md 3.2:
+    /// value = colour * 4 + brightness).
+    fn pv(cfg: &Config, colour: u8, lv: Lv) -> u8 {
+        let b = &cfg.leds.pad_brightness;
+        let step = match lv {
+            Lv::Off => return cfg.leds.pad_idle,
+            Lv::Dim => b[0],
+            Lv::Mid => b[1],
+            Lv::Bright => b[2],
+        };
+        // Colour 0 brightness 0 is value 0, which is off; keep dim white visible.
+        let step = if colour == 0 { step.max(1) } else { step };
+        colour.min(MAX_COLOUR) * 4 + step.min(3)
+    }
+
+    /// Colour for an octave offset: green at 0, warmer up to red at +3,
+    /// cooler down to violet at -3.
+    fn octave_colour(oct: i32) -> u8 {
+        match oct.clamp(-3, 3) {
+            -3 => C_VIOLET,
+            -2 => C_BLUE,
+            -1 => C_CYAN,
+            0 => C_GREEN,
+            1 => C_YELLOW,
+            2 => C_ORANGE,
+            _ => C_RED,
+        }
+    }
+
     /// Pad LEDs by pad number - 1 (0 = pad 1).
     pub fn pad_leds(&self, cfg: &Config) -> [u8; 16] {
-        let l = &cfg.leds;
         let now = Instant::now();
-        let mut out = [l.pad_idle; 16];
         let held = |i: usize| !matches!(self.holds[i], Hold::None | Hold::Consumed);
         let g = self.s.g();
         let pat = g.current();
+        let gc = cfg.leds.group_colours[self.s.group.min(7)];
+        let mut px = [(0u8, Lv::Off); 16];
+
         if self.midi_mode {
-            for (i, o) in out.iter_mut().enumerate() {
-                *o = if held(i) { l.pad_bright } else { l.pad_dim };
+            for (i, p) in px.iter_mut().enumerate() {
+                *p = (C_WHITE, if held(i) { Lv::Bright } else { Lv::Dim });
             }
-            return out;
-        }
-        if self.shift {
-            for (i, o) in out.iter_mut().enumerate() {
-                *o = if self.flashing_sound(i, now) || held(i) {
-                    l.pad_bright
-                } else if (12..16).contains(&i) {
-                    l.pad_mid
-                } else {
-                    l.pad_dim
+        } else if self.shift {
+            // Colour-coded like the printed labels: history, quantize, nudge, edit, pitch.
+            for (i, p) in px.iter_mut().enumerate() {
+                let c = match i {
+                    0..=3 => C_BLUE,
+                    4 | 5 => C_YELLOW,
+                    6 | 7 => C_CYAN,
+                    8..=11 => C_ORANGE,
+                    _ => self.pitch_colour(),
                 };
+                *p = (c, if self.flashing_sound(i, now) || held(i) { Lv::Bright } else { Lv::Mid });
             }
-            return out;
-        }
-        if self.group_held {
+        } else if self.group_held {
             let mute_view = self.latch_is(PadFn::Mute) || self.latch_is(PadFn::Solo);
             for gi in 0..GROUPS {
                 let grp = &self.s.groups[gi];
-                out[8 + gi] = if mute_view {
-                    if grp.muted {
-                        l.pad_dim
-                    } else if grp.soloed {
-                        l.pad_bright
+                let c = cfg.leds.group_colours[gi];
+                px[8 + gi] = (
+                    c,
+                    if mute_view {
+                        if grp.muted { Lv::Dim } else if grp.soloed { Lv::Bright } else { Lv::Mid }
+                    } else if gi == self.s.group {
+                        Lv::Bright
+                    } else if grp.has_content() {
+                        Lv::Mid
                     } else {
-                        l.pad_mid
+                        Lv::Dim
+                    },
+                );
+            }
+        } else if let Some(f) = self.latch.as_ref().map(|x| x.f) {
+            for (i, p) in px.iter_mut().enumerate() {
+                *p = match f {
+                    PadFn::Pattern => {
+                        if i == g.pattern {
+                            (gc, Lv::Bright)
+                        } else if g.patterns[i].is_empty() {
+                            (gc, Lv::Off)
+                        } else {
+                            (gc, Lv::Dim)
+                        }
                     }
-                } else if gi == self.s.group {
-                    l.pad_bright
-                } else if grp.has_content() {
-                    l.pad_mid
-                } else {
-                    l.pad_dim
+                    PadFn::Scene => {
+                        if self.s.scene == Some(i) {
+                            (C_WHITE, Lv::Bright)
+                        } else if self.s.scenes[i].is_some() {
+                            (C_WHITE, Lv::Dim)
+                        } else {
+                            (C_WHITE, Lv::Off)
+                        }
+                    }
+                    PadFn::Mute => {
+                        if self.flashing_sound(i, now) {
+                            (gc, Lv::Bright)
+                        } else if g.mutes[i] {
+                            (gc, Lv::Dim)
+                        } else {
+                            (gc, Lv::Mid)
+                        }
+                    }
+                    PadFn::Solo => {
+                        let any = g.solos.iter().any(|x| *x);
+                        (gc, if g.solos[i] { Lv::Bright } else if any { Lv::Dim } else { Lv::Mid })
+                    }
+                    _ => {
+                        let has = pat.events.iter().any(|e| e.sound == i as u8);
+                        let sel = i as u8 == g.selected_sound || self.dup_src == Some(i as u8);
+                        (gc, if sel { Lv::Bright } else if has { Lv::Mid } else { Lv::Dim })
+                    }
                 };
             }
-            return out;
-        }
-        match self.latch.as_ref().map(|x| x.f) {
-            Some(PadFn::Pattern) => {
-                for (i, o) in out.iter_mut().enumerate() {
-                    *o = if i == g.pattern { l.pad_bright } else if g.patterns[i].is_empty() { l.pad_idle } else { l.pad_dim };
-                }
-                return out;
-            }
-            Some(PadFn::Scene) => {
-                for (i, o) in out.iter_mut().enumerate() {
-                    *o = if self.s.scene == Some(i) { l.pad_bright } else if self.s.scenes[i].is_some() { l.pad_dim } else { l.pad_idle };
-                }
-                return out;
-            }
-            Some(PadFn::Mute) => {
-                for (i, o) in out.iter_mut().enumerate() {
-                    *o = if self.flashing_sound(i, now) { l.pad_bright } else if g.mutes[i] { l.pad_dim } else { l.pad_mid };
-                }
-                return out;
-            }
-            Some(PadFn::Solo) => {
-                let any = g.solos.iter().any(|x| *x);
-                for (i, o) in out.iter_mut().enumerate() {
-                    *o = if g.solos[i] { l.pad_bright } else if any { l.pad_dim } else { l.pad_mid };
-                }
-                return out;
-            }
-            Some(PadFn::Select) | Some(PadFn::Duplicate) | Some(PadFn::Events) | Some(PadFn::Variation) => {
-                for (i, o) in out.iter_mut().enumerate() {
-                    let has = pat.events.iter().any(|e| e.sound == i as u8);
-                    *o = if i as u8 == g.selected_sound || self.dup_src == Some(i as u8) {
-                        l.pad_bright
-                    } else if has {
-                        l.pad_mid
-                    } else {
-                        l.pad_dim
-                    };
-                }
-                return out;
-            }
-            None => {}
-        }
-        match self.s.mode {
-            PadMode::Pad => {
-                for (i, o) in out.iter_mut().enumerate() {
-                    *o = if self.s.sixteen_vel {
-                        l.pad_levels[(i / 4).min(3)]
-                    } else if held(i) || self.flashing_sound(i, now) {
-                        l.pad_bright
-                    } else if i as u8 == g.selected_sound {
-                        l.pad_mid
-                    } else if pat.events.iter().any(|e| e.sound == i as u8) {
-                        l.pad_dim
-                    } else {
-                        l.pad_idle
-                    };
-                }
-            }
-            PadMode::Keyboard => {
-                for (i, o) in out.iter_mut().enumerate() {
-                    *o = match scale_note(self.s.root, self.s.scale, i) {
-                        Some(n) if held(i) || self.flashing_note(n, now) => l.pad_bright,
-                        Some(n) if is_root(self.s.root, n) => l.pad_mid,
-                        Some(_) => l.pad_dim,
-                        None => l.pad_idle,
-                    };
-                }
-            }
-            PadMode::Chords => {
-                for (i, o) in out.iter_mut().enumerate() {
-                    let base = if self.s.chord_mode == ChordMode::ChordSet {
-                        if i >= CHORD_SETS[self.s.chord_set].chords.len() { None } else { Some(i == 0) }
-                    } else {
-                        scale_note(self.s.root, self.s.scale, i).map(|n| is_root(self.s.root, n))
-                    };
-                    *o = match base {
-                        None => l.pad_idle,
-                        Some(_) if held(i) => l.pad_bright,
-                        Some(true) => l.pad_mid,
-                        Some(false) => l.pad_dim,
-                    };
-                }
-            }
-            PadMode::Step => {
-                let grid = self.grid();
-                let len = pat.length;
-                let sel = g.selected_sound;
-                let play_step = self.rel_pos().map(|p| p as u32 / grid);
-                for (i, o) in out.iter_mut().enumerate() {
-                    let step = self.s.step_page as u32 * 16 + i as u32;
-                    let tick = step * grid;
-                    if tick >= len {
-                        *o = l.pad_idle;
-                        continue;
+        } else {
+            match self.s.mode {
+                PadMode::Pad => {
+                    let c = if self.s.pad_transpose != 0 { self.pitch_colour() } else { gc };
+                    for (i, p) in px.iter_mut().enumerate() {
+                        *p = if self.s.sixteen_vel {
+                            (c, [Lv::Dim, Lv::Dim, Lv::Mid, Lv::Bright][i / 4])
+                        } else if held(i) || self.flashing_sound(i, now) {
+                            (c, Lv::Bright)
+                        } else if i as u8 == g.selected_sound {
+                            (c, Lv::Mid)
+                        } else {
+                            (c, Lv::Dim)
+                        };
                     }
-                    let has = pat.events.iter().any(|e| e.sound == sel && e.tick >= tick && e.tick < tick + grid);
-                    *o = if play_step == Some(step) {
-                        l.pad_bright
-                    } else if has {
-                        l.pad_mid
-                    } else if step % 4 == 0 {
-                        l.pad_dim
-                    } else {
-                        l.pad_idle
-                    };
+                }
+                PadMode::Keyboard => {
+                    let c = self.pitch_colour();
+                    for (i, p) in px.iter_mut().enumerate() {
+                        *p = match scale_note(self.s.root, self.s.scale, i) {
+                            Some(n) if held(i) || self.flashing_note(n, now) => (C_WHITE, Lv::Bright),
+                            Some(n) if is_root(self.s.root, n) => (c, Lv::Bright),
+                            Some(_) => (c, Lv::Dim),
+                            None => (c, Lv::Off),
+                        };
+                    }
+                }
+                PadMode::Chords => {
+                    let c = self.pitch_colour();
+                    for (i, p) in px.iter_mut().enumerate() {
+                        let base = if self.s.chord_mode == ChordMode::ChordSet {
+                            if i >= CHORD_SETS[self.s.chord_set].chords.len() { None } else { Some(i == 0) }
+                        } else {
+                            scale_note(self.s.root, self.s.scale, i).map(|n| is_root(self.s.root, n))
+                        };
+                        *p = match base {
+                            None => (c, Lv::Off),
+                            Some(_) if held(i) => (C_WHITE, Lv::Bright),
+                            Some(true) => (c, Lv::Bright),
+                            Some(false) => (c, Lv::Dim),
+                        };
+                    }
+                }
+                PadMode::Step => {
+                    let grid = self.grid();
+                    let len = pat.length;
+                    let sel = g.selected_sound;
+                    let play_step = self.rel_pos().map(|p| p as u32 / grid);
+                    for (i, p) in px.iter_mut().enumerate() {
+                        let step = self.s.step_page as u32 * 16 + i as u32;
+                        let tick = step * grid;
+                        *p = if tick >= len {
+                            (gc, Lv::Off)
+                        } else if play_step == Some(step) {
+                            (C_WHITE, Lv::Bright)
+                        } else if pat.events.iter().any(|e| e.sound == sel && e.tick >= tick && e.tick < tick + grid) {
+                            (gc, Lv::Bright)
+                        } else if step % 4 == 0 {
+                            (C_WHITE, Lv::Dim)
+                        } else {
+                            (gc, Lv::Off)
+                        };
+                    }
                 }
             }
         }
-        out
+        px.map(|(c, lv)| Self::pv(cfg, c, lv))
+    }
+
+    /// Colour for the current pitch offset: pad transpose in Pad/Step mode,
+    /// root octave relative to C3 in Keyboard/Chords.
+    fn pitch_colour(&self) -> u8 {
+        let semis = match self.s.mode {
+            PadMode::Keyboard | PadMode::Chords => self.s.root as i32 - 60,
+            _ => self.s.pad_transpose as i32,
+        };
+        Self::octave_colour((semis as f32 / 12.0).round() as i32)
     }
 
     /// Strip LEDs (25), left to right.

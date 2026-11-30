@@ -47,6 +47,27 @@ export const BUTTON_GROUPS: { title: string; items: string[] }[] = [
 ];
 
 
+/** Pad colour palette by index (protocol.md 3.2; swatches approximate). */
+export const PAD_COLOURS: { name: string; css: string }[] = [
+  { name: "White", css: "#e5e5e5" },
+  { name: "Red", css: "#ff2d2d" },
+  { name: "Orange", css: "#ff5a2a" },
+  { name: "Light orange", css: "#ff8a5a" },
+  { name: "Warm yellow", css: "#ffb070" },
+  { name: "Yellow", css: "#f2d58a" },
+  { name: "Lime", css: "#d8e0a0" },
+  { name: "Green", css: "#5fe0a0" },
+  { name: "Mint", css: "#7fd8e8" },
+  { name: "Cyan", css: "#6fb8ff" },
+  { name: "Turquoise", css: "#4f8aff" },
+  { name: "Blue", css: "#3a5cff" },
+  { name: "Plum", css: "#6a5aff" },
+  { name: "Violet", css: "#a04aff" },
+  { name: "Purple", css: "#d84aff" },
+  { name: "Magenta", css: "#ff4ad8" },
+  { name: "Dark orange", css: "#c8501a" },
+];
+
 /** Short summary of a binding, for labels under controls. */
 export function describeAction(a: Action | undefined): string {
   if (!a) return "";

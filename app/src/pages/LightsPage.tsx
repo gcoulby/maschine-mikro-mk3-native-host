@@ -1,11 +1,13 @@
-import { useEffect, useState } from "react";
+﻿import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Field, NumberInput, PageHeader, Section } from "@/components/fields";
+import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { api } from "@/lib/api";
+import { PAD_COLOURS } from "@/lib/format";
 import type { Mikro } from "@/hooks/useMikro";
 import type { Config } from "@/lib/types";
 
-type LedKey = Exclude<keyof Config["leds"], "pad_levels">;
+type LedKey = Exclude<keyof Config["leds"], "pad_levels" | "group_colours" | "pad_brightness">;
 
 function ColourTest() {
   const [base, setBase] = useState<number | null>(null);
@@ -21,8 +23,8 @@ function ColourTest() {
       className="xl:col-span-2"
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" variant={base === 0 ? "default" : "outline"} onClick={() => setBase(0)}>Values 0–63</Button>
-        <Button size="sm" variant={base === 64 ? "default" : "outline"} onClick={() => setBase(64)}>Values 64–127</Button>
+        <Button size="sm" variant={base === 0 ? "default" : "outline"} onClick={() => setBase(0)}>Values 0â€“63</Button>
+        <Button size="sm" variant={base === 64 ? "default" : "outline"} onClick={() => setBase(64)}>Values 64â€“127</Button>
         <span className="ml-3 text-xs text-muted-foreground">Brightness step</span>
         {[0, 1, 2, 3].map((b) => (
           <Button key={b} size="sm" variant={bright === b ? "default" : "outline"} className="w-8 px-0" onClick={() => setBright(b)}>{b}</Button>
@@ -67,18 +69,40 @@ export function LightsPage({ m }: { m: Mikro }) {
             {num("strip_on", "Finger position")}
           </div>
         </Section>
-        <Section title="Pads" description="Four levels used by all the pad modes.">
+        <Section title="Pads" description="LED value = colour Ã— 4 + brightness (confirmed with the colour test below).">
           <div className="grid gap-3">
-            <div className="grid grid-cols-4 gap-3">
-              {num("pad_idle", "Off")}
-              {num("pad_dim", "Dim")}
-              {num("pad_mid", "Medium")}
-              {num("pad_bright", "Bright")}
-            </div>
-            <p className="text-[11px] text-muted-foreground">
-              Dim: available pads, sounds with notes, scale notes. Medium: selected sound, root notes, set steps. Bright: playing, playhead, current pattern.
+            <Field label="Group colours">
+              <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+                {l.group_colours.map((c, i) => (
+                  <Select key={i} value={String(c)} onValueChange={(v) => m.update((d) => void (d.leds.group_colours[i] = Number(v)))}>
+                    <SelectTrigger className="h-8 gap-1 px-2 text-xs">
+                      <span className="size-3 shrink-0 rounded-sm" style={{ background: PAD_COLOURS[c]?.css }} />
+                      <span>{"ABCDEFGH"[i]}</span>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PAD_COLOURS.map((p, k) => (
+                        <SelectItem key={k} value={String(k)}>
+                          <span className="mr-2 inline-block size-3 rounded-sm align-middle" style={{ background: p.css }} />
+                          {p.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ))}
+              </div>
+            </Field>
+            <Field label="Brightness steps (0â€“3): dim, medium, bright">
+              <div className="grid grid-cols-3 gap-2">
+                {l.pad_brightness.map((b, i) => (
+                  <NumberInput key={i} value={b} min={0} max={3} onChange={(v) => m.update((d) => void (d.leds.pad_brightness[i] = v))} />
+                ))}
+              </div>
+            </Field>
+            <p className="text-[11px] leading-relaxed text-muted-foreground">
+              Pads use the focused group's colour. When pads are transposed (or the keyboard root moves), they change colour by octave:
+              green at the normal pitch, yellow / orange / red going up, cyan / blue / violet going down. The step playhead and played notes flash white.
             </p>
-            <Field label="16 velocities, soft → hard">
+            <Field label="Unused (legacy raw values)" className="hidden">
               <div className="grid grid-cols-4 gap-2">
                 {l.pad_levels.map((lv, i) => (
                   <NumberInput
@@ -97,8 +121,8 @@ export function LightsPage({ m }: { m: Mikro }) {
         <ColourTest />
         <Section title="About these values">
           <p className="text-xs leading-relaxed text-muted-foreground">
-            Values run 0–127 and go to the hardware unchanged. How the Mikro turns them into colour and brightness hasn't been fully worked out yet
-            (see <span className="font-mono">docs/protocol.md</span> §3.2), so they can be tuned by hand. 0 is off.
+            Values run 0â€“127 and go to the hardware unchanged. How the Mikro turns them into colour and brightness hasn't been fully worked out yet
+            (see <span className="font-mono">docs/protocol.md</span> Â§3.2), so they can be tuned by hand. 0 is off.
           </p>
         </Section>
       </div>

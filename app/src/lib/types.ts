@@ -37,9 +37,8 @@ export interface Config {
     button_bound: number;
     button_on: number;
     pad_idle: number;
-    pad_dim: number;
-    pad_mid: number;
-    pad_bright: number;
+    group_colours: number[];
+    pad_brightness: number[];
     pad_levels: number[];
     strip_on: number;
     strip_idle: number;
