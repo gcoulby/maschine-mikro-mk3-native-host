@@ -1,0 +1,28 @@
+[package]
+name = "mikro-core"
+description = "Maschine Mikro MK3 native-mode driver: protocol, device I/O, mapping engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
+midir = "0.10"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+crossbeam-channel = "0.5"
+parking_lot = "0.12"
+anyhow = "1"
+log = "0.4"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_System_Diagnostics_ToolHelp",
+] }
+
+[[bin]]
+name = "mikro-cli"
+path = "src/bin/cli.rs"

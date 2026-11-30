@@ -21,3 +21,8 @@ captures/hidlogs/idle_ni_service_running_20261130_090555.log
 
 # Stop-flag files used by the background scripts
 STOP
+
+# App build output
+app/dist/
+app/src-tauri/gen/
+*.tsbuildinfo

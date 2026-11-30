@@ -1,0 +1,336 @@
+//! Runtime: owns the device, the engine thread, MIDI and key output.
+//!
+//! Threads: device supervisor/reader -> channel -> engine thread (MIDI and keys
+//! sent here immediately) -> desired LED/display state -> device writer thread.
+//! Nothing on the input path ever waits on device output.
+
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
+
+use crossbeam_channel::{select, unbounded, Sender};
+use parking_lot::Mutex;
+use serde::Serialize;
+
+use crate::config::Config;
+use crate::device::{Device, DeviceMsg, DeviceStatus};
+use crate::engine::{Effect, Engine};
+use crate::midi::{self, MidiOut};
+use crate::{keys, procs};
+
+#[derive(Debug, Clone, Serialize)]
+pub struct StatusInfo {
+    pub device: DeviceStatus,
+    pub midi_port: Option<String>,
+    pub midi_error: Option<String>,
+    pub ni_apps: Vec<String>,
+    pub config_path: String,
+    pub config_warnings: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Snapshot {
+    /// 48-bit button mask (bit index = protocol.md 3.1a); fits a JS number.
+    pub buttons: u64,
+    pub pads: [u16; 16],
+    pub pads_on: [bool; 16],
+    pub strip: u16,
+    pub encoder: i32,
+    pub shift: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum UiEvent {
+    Status(StatusInfo),
+    Snapshot(Snapshot),
+    Log { text: String },
+    /// The config file changed on disk; the UI should re-fetch it.
+    ConfigChanged,
+}
+
+pub type Emit = Arc<dyn Fn(UiEvent) + Send + Sync>;
+
+enum Cmd {
+    SetConfig(Config, Vec<String>),
+    Shutdown,
+}
+
+pub struct Runtime {
+    tx: Sender<Cmd>,
+    status: Arc<Mutex<StatusInfo>>,
+    current: Arc<Mutex<Config>>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Runtime {
+    pub fn start(cfg: Config, warnings: Vec<String>, emit: Emit) -> Runtime {
+        let status = Arc::new(Mutex::new(StatusInfo {
+            device: DeviceStatus::Searching,
+            midi_port: None,
+            midi_error: None,
+            ni_apps: vec![],
+            config_path: Config::path().display().to_string(),
+            config_warnings: warnings,
+        }));
+        let current = Arc::new(Mutex::new(cfg.clone()));
+        let (tx, rx) = unbounded();
+        let st = status.clone();
+        let cur = current.clone();
+        let thread = std::thread::Builder::new()
+            .name("mikro-engine".into())
+            .spawn(move || engine_thread(cfg, rx, st, cur, emit))
+            .expect("spawn engine thread");
+        Runtime { tx, status, current, thread: Some(thread) }
+    }
+
+    pub fn set_config(&self, cfg: Config, warnings: Vec<String>) {
+        let _ = self.tx.send(Cmd::SetConfig(cfg, warnings));
+    }
+
+    /// Sanitize, write to disk, and apply. Returns the config actually applied
+    /// plus any warnings from sanitizing.
+    pub fn save_config(&self, mut cfg: Config) -> anyhow::Result<(Config, Vec<String>)> {
+        let warnings = cfg.sanitize();
+        cfg.save()?;
+        self.set_config(cfg.clone(), warnings.clone());
+        Ok((cfg, warnings))
+    }
+
+    /// The config the engine is currently running.
+    pub fn config(&self) -> Config {
+        self.current.lock().clone()
+    }
+
+    pub fn status(&self) -> StatusInfo {
+        self.status.lock().clone()
+    }
+
+    pub fn shutdown(&mut self) {
+        let _ = self.tx.send(Cmd::Shutdown);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+impl Drop for Runtime {
+    fn drop(&mut self) {
+        self.shutdown();
+    }
+}
+
+struct Ctx {
+    midi: Option<Box<dyn MidiOut>>,
+    midi_retry_at: Instant,
+    status: Arc<Mutex<StatusInfo>>,
+    emit: Emit,
+    status_dirty: bool,
+    current: Arc<Mutex<Config>>,
+}
+
+impl Ctx {
+    fn apply(&mut self, fx: Vec<Effect>) {
+        for e in fx {
+            match e {
+                Effect::Midi(m) => {
+                    if let Some(out) = self.midi.as_mut() {
+                        if let Err(err) = out.send(&m) {
+                            let mut s = self.status.lock();
+                            s.midi_error = Some(err.to_string());
+                            s.midi_port = None;
+                            drop(s);
+                            self.midi = None;
+                            self.midi_retry_at = Instant::now() + Duration::from_secs(2);
+                            self.status_dirty = true;
+                        }
+                    }
+                }
+                Effect::KeyDown(k) | Effect::KeyUp(k) if k.is_empty() => {}
+                Effect::KeyDown(k) => self.key(&k, true),
+                Effect::KeyUp(k) => self.key(&k, false),
+                Effect::Log(text) => (self.emit)(UiEvent::Log { text }),
+            }
+        }
+    }
+
+    fn key(&mut self, combo: &str, down: bool) {
+        if let Err(e) = keys::send(combo, down) {
+            (self.emit)(UiEvent::Log { text: format!("key \"{combo}\": {e}") });
+        }
+    }
+
+    fn try_midi(&mut self, port: &str, engine: &mut Engine) {
+        if self.midi.is_some() || Instant::now() < self.midi_retry_at {
+            return;
+        }
+        self.midi_retry_at = Instant::now() + Duration::from_secs(2);
+        let (name, err) = match midi::open(port) {
+            Ok(out) => {
+                let name = out.name();
+                self.midi = Some(Box::new(out));
+                (Some(name), None)
+            }
+            Err(e) => (None, Some(e.to_string())),
+        };
+        let mut s = self.status.lock();
+        if s.midi_port != name || s.midi_error != err {
+            s.midi_port = name.clone();
+            s.midi_error = err;
+            self.status_dirty = true;
+        }
+        drop(s);
+        engine.set_status_line(match name {
+            Some(n) => format!("MIDI {n}"),
+            None => "NO MIDI PORT".into(),
+        });
+    }
+}
+
+fn file_mtime() -> Option<std::time::SystemTime> {
+    std::fs::metadata(Config::path()).and_then(|m| m.modified()).ok()
+}
+
+fn apply_config(engine: &mut Engine, ctx: &mut Ctx, c: Config, w: Vec<String>, now: Instant) -> Vec<Effect> {
+    ctx.status.lock().config_warnings = w;
+    ctx.status_dirty = true;
+    if c == *engine.config() {
+        return vec![];
+    }
+    if c.midi.port != engine.config().midi.port {
+        ctx.midi = None;
+        ctx.midi_retry_at = now;
+    }
+    *ctx.current.lock() = c.clone();
+    engine.set_config(c)
+}
+
+fn engine_thread(cfg: Config, rx: crossbeam_channel::Receiver<Cmd>, status: Arc<Mutex<StatusInfo>>, current: Arc<Mutex<Config>>, emit: Emit) {
+    let (dtx, drx) = unbounded();
+    let device = Device::spawn(dtx);
+    let mut engine = Engine::new(cfg);
+    let mut ctx = Ctx { midi: None, midi_retry_at: Instant::now(), status, emit, status_dirty: true, current };
+
+    let mut last_ni_check = Instant::now() - Duration::from_secs(10);
+    let mut last_snapshot: Option<Snapshot> = None;
+    let mut last_snapshot_at = Instant::now();
+    let mut feedback_dirty = true;
+    let mut last_feedback = Instant::now();
+    let mut config_mtime = file_mtime();
+    let mut last_config_check = Instant::now();
+
+    loop {
+        let now = Instant::now();
+        let mut fx = Vec::new();
+        select! {
+            recv(drx) -> m => match m {
+                Ok(DeviceMsg::Input(ev)) => {
+                    fx = engine.handle(ev, now);
+                    // Drain whatever else is already queued before doing any feedback work.
+                    while let Ok(DeviceMsg::Input(ev)) = drx.try_recv() {
+                        fx.extend(engine.handle(ev, now));
+                    }
+                    feedback_dirty = true;
+                }
+                Ok(DeviceMsg::Status(s)) => {
+                    if !matches!(s, DeviceStatus::Connected { .. }) {
+                        fx = engine.release_all();
+                    }
+                    ctx.status.lock().device = s;
+                    ctx.status_dirty = true;
+                    feedback_dirty = true;
+                }
+                Err(_) => break,
+            },
+            recv(rx) -> c => match c {
+                Ok(Cmd::SetConfig(c, w)) => {
+                    config_mtime = file_mtime();
+                    fx = apply_config(&mut engine, &mut ctx, c, w, now);
+                    feedback_dirty = true;
+                }
+                Ok(Cmd::Shutdown) | Err(_) => {
+                    let fx = engine.release_all();
+                    ctx.apply(fx);
+                    break;
+                }
+            },
+            default(Duration::from_millis(2)) => {}
+        }
+        fx.extend(engine.tick(now));
+        if !fx.is_empty() {
+            feedback_dirty = true;
+        }
+        ctx.apply(fx);
+
+        let port = engine.config().midi.port.clone();
+        ctx.try_midi(&port, &mut engine);
+
+        // Hand edits: reload when the file's mtime changes.
+        if now.duration_since(last_config_check) >= Duration::from_secs(1) {
+            last_config_check = now;
+            let m = file_mtime();
+            if m.is_some() && m != config_mtime {
+                config_mtime = m;
+                match Config::load_or_create() {
+                    Ok((c, w)) => {
+                        if c != *engine.config() {
+                            let fx = apply_config(&mut engine, &mut ctx, c, w, now);
+                            ctx.apply(fx);
+                            (ctx.emit)(UiEvent::Log { text: "config reloaded from disk".into() });
+                            (ctx.emit)(UiEvent::ConfigChanged);
+                            feedback_dirty = true;
+                        }
+                    }
+                    Err(e) => {
+                        ctx.status.lock().config_warnings = vec![format!("config not reloaded: {e}")];
+                        ctx.status_dirty = true;
+                    }
+                }
+            }
+        }
+
+        if now.duration_since(last_ni_check) >= Duration::from_secs(3) {
+            last_ni_check = now;
+            let apps = procs::conflicting_ni_apps();
+            let mut s = ctx.status.lock();
+            if s.ni_apps != apps {
+                s.ni_apps = apps.clone();
+                ctx.status_dirty = true;
+                feedback_dirty = true;
+            }
+            drop(s);
+            engine.set_warning(apps.first().map(|a| format!("CLOSE {a} (LED CONFLICT)")));
+        }
+
+        if feedback_dirty || now.duration_since(last_feedback) >= Duration::from_millis(250) {
+            device.set_leds(engine.leds());
+            device.set_display(&engine.display());
+            feedback_dirty = false;
+            last_feedback = now;
+        }
+
+        if ctx.status_dirty {
+            ctx.status_dirty = false;
+            let s = ctx.status.lock().clone();
+            (ctx.emit)(UiEvent::Status(s));
+        }
+
+        // UI snapshot at most ~30 Hz, only when something changed.
+        if now.duration_since(last_snapshot_at) >= Duration::from_millis(33) {
+            let snap = Snapshot {
+                buttons: engine.buttons(),
+                pads: engine.pad_values(),
+                pads_on: engine.pads_on(),
+                strip: engine.strip_pos(),
+                encoder: engine.encoder_count(),
+                shift: engine.shift(),
+            };
+            if last_snapshot.as_ref() != Some(&snap) {
+                (ctx.emit)(UiEvent::Snapshot(snap.clone()));
+                last_snapshot = Some(snap);
+            }
+            last_snapshot_at = now;
+        }
+    }
+    device.shutdown();
+}
