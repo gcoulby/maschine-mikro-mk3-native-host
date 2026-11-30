@@ -2252,8 +2252,10 @@ impl Perform {
                             (c, Lv::Bright)
                         } else if i as u8 == g.selected_sound {
                             (c, Lv::Mid)
-                        } else {
+                        } else if pat.events.iter().any(|e| e.sound == i as u8) {
                             (c, Lv::Dim)
+                        } else {
+                            (c, Lv::Off)
                         };
                     }
                 }

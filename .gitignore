@@ -26,3 +26,4 @@ STOP
 app/dist/
 app/src-tauri/gen/
 *.tsbuildinfo
+.temp/
