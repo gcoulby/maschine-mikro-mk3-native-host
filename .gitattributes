@@ -1,0 +1,7 @@
+# Shell scripts must stay LF or bash breaks on checkout
+*.sh   text eol=lf
+
+# Raw evidence: never touch line endings
+*.pcap    binary
+*.pcapng  binary
+*.bin     binary
