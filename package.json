@@ -1,0 +1,13 @@
+{
+  "name": "mikro-mk3",
+  "private": true,
+  "description": "Maschine Mikro MK3 native-mode host. The app lives in app/; these scripts forward to it.",
+  "scripts": {
+    "setup": "pnpm -C app install",
+    "dev": "pnpm -C app tauri dev",
+    "build": "pnpm -C app tauri build --no-bundle",
+    "installer": "pnpm -C app tauri build",
+    "start": "app\\target\\release\\mikro-app.exe",
+    "test": "cargo test --manifest-path app/Cargo.toml -p mikro-core"
+  }
+}
