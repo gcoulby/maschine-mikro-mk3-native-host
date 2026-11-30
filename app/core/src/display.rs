@@ -67,6 +67,33 @@ impl Framebuffer {
     pub fn text_width(s: &str, scale: i32) -> i32 {
         s.chars().count() as i32 * 4 * scale - scale
     }
+
+    /// Draw text with the 5x7 font (6 px advance at scale 1). Returns the end x.
+    pub fn text5(&mut self, x: i32, y: i32, s: &str, scale: i32, on: bool) -> i32 {
+        let mut cx = x;
+        for ch in s.chars() {
+            let g = crate::font5x7::glyph(ch);
+            for (c, col) in g.iter().enumerate() {
+                for r in 0..7 {
+                    if col >> r & 1 == 1 {
+                        self.fill_rect(cx + c as i32 * scale, y + r * scale, scale, scale, on);
+                    }
+                }
+            }
+            cx += 6 * scale;
+        }
+        cx
+    }
+
+    pub fn text5_width(s: &str, scale: i32) -> i32 {
+        (s.chars().count() as i32 * 6 - 1).max(0) * scale
+    }
+
+    /// 5x7 text right-aligned so it ends at `right`.
+    pub fn text5_right(&mut self, right: i32, y: i32, s: &str, scale: i32, on: bool) {
+        let w = Self::text5_width(s, scale);
+        self.text5(right - w, y, s, scale, on);
+    }
 }
 
 /// 3x5 glyphs, one u8 per row, low 3 bits = pixels (bit 2 = left).

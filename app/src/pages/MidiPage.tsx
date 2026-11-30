@@ -3,6 +3,8 @@ import { ChevronDown, Music, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import type { Routing } from "@/lib/types";
 import { Field, NumberInput, PageHeader, Section } from "@/components/fields";
 import type { Mikro } from "@/hooks/useMikro";
 import { api } from "@/lib/api";
@@ -44,9 +46,30 @@ export function MidiPage({ m }: { m: Mikro }) {
                 </Button>
               </div>
             </Field>
-            <Field label="Channel" className="w-28">
-              <NumberInput value={c.midi.channel} min={1} max={16} onChange={(v) => m.update((d) => void (d.midi.channel = v))} />
-            </Field>
+            <div className="grid grid-cols-[7rem_1fr] gap-3">
+              <Field label="Control channel" hint="CC bindings, Control mode.">
+                <NumberInput value={c.midi.channel} min={1} max={16} onChange={(v) => m.update((d) => void (d.midi.channel = v))} />
+              </Field>
+              <Field
+                label="Note routing"
+                hint={
+                  c.midi.routing === "split"
+                    ? "Each group: pads on its channel (A = 1 … H = 8), keyboard/chords on its keys channel (A = 9 … H = 16)."
+                    : c.midi.routing === "per_sound"
+                      ? "Pad N plays on channel N. Keyboard/chords play the selected pad's channel, like Maschine pitching a sample."
+                      : "Everything a group plays goes to the group's channel."
+                }
+              >
+                <Select value={c.midi.routing} onValueChange={(v: Routing) => m.update((d) => void (d.midi.routing = v))}>
+                  <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="split">Drums and keys on separate channels</SelectItem>
+                    <SelectItem value="per_sound">One channel per sound (pad)</SelectItem>
+                    <SelectItem value="per_group">One channel per group</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Field>
+            </div>
 
             <div className="flex items-center gap-3 rounded-md border p-3">
               <span className={cn("size-2 shrink-0 rounded-full", s?.midi_port ? "bg-emerald-500" : "bg-muted-foreground/50")} />
@@ -77,6 +100,46 @@ export function MidiPage({ m }: { m: Mikro }) {
               </Field>
             )}
           </div>
+        </Section>
+
+        <Section title="Sync and metronome">
+          <div className="grid gap-3">
+            {(
+              [
+                ["send_clock", "Send MIDI clock", "24 ppqn at the sequencer tempo, so VCV Rack or a DAW can follow it."],
+                ["send_start_stop", "Send Start / Stop", "With PLAY and STOP."],
+                ["record_quantize", "Quantize recording", "Snap recorded notes to the step grid."],
+              ] as const
+            ).map(([k, label, hint]) => (
+              <div key={k} className="flex items-center justify-between rounded-md border p-3">
+                <div>
+                  <div className="text-sm font-medium">{label}</div>
+                  <div className="text-xs text-muted-foreground">{hint}</div>
+                </div>
+                <Switch checked={c.transport[k]} onCheckedChange={(v) => m.update((d) => void (d.transport[k] = v))} />
+              </div>
+            ))}
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Metronome channel" hint="SHIFT + TAP toggles it.">
+                <NumberInput value={c.transport.metronome_channel} min={1} max={16} onChange={(v) => m.update((d) => void (d.transport.metronome_channel = v))} />
+              </Field>
+              <Field label="Metronome note" hint="Accent on beat 1 is an octave up.">
+                <NumberInput value={c.transport.metronome_note} min={0} max={115} onChange={(v) => m.update((d) => void (d.transport.metronome_note = v))} />
+              </Field>
+            </div>
+          </div>
+        </Section>
+
+        <Section title="Control mode CCs" description="What the encoder sends in Control mode (PLUG-IN) and Macro mode (SHIFT + PLUG-IN).">
+          {(["ccs", "macro_ccs"] as const).map((k) => (
+            <Field key={k} label={k === "ccs" ? "Parameters 1–8" : "Macros 1–8"} className="mb-3">
+              <div className="grid grid-cols-8 gap-1.5">
+                {c.control[k].map((v, i) => (
+                  <NumberInput key={i} value={v} min={0} max={127} onChange={(x) => m.update((d) => void (d.control[k][i] = x))} />
+                ))}
+              </div>
+            </Field>
+          ))}
         </Section>
 
         <Section title="Getting MIDI into your DAW or VCV Rack">

@@ -57,6 +57,8 @@ export function describeAction(a: Action | undefined): string {
       return `CC ${a.cc}`;
     case "note":
       return noteName(a.note);
+    case "maschine":
+      return "◆";
   }
 }
 

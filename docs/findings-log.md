@@ -204,3 +204,24 @@ Next:
 - Key output pauses while the app window has focus (held keys released
   first), so pressing PLAY to select it doesn't type a Space into the UI.
   MIDI keeps flowing.
+
+## 2026-11-30: Maschine functions (v0.3)
+
+- The user added the Mikro MK3 manual (local `.temp/`, gitignored) and asked for
+  feature parity "as close as possible, with concessions for MIDI".
+- Built in mikro-core:
+  - `music.rs`: scales, chords, rates.
+  - `session.rs`: groups, patterns, scenes, saved to session.json.
+  - `perform.rs`: pad modes, sequencer, note repeat/arp, groups, scenes,
+    Control mode, automation, Lock, Variation, Events, SHIFT+pad functions,
+    MIDI mode.
+  - New 5x7 display font.
+- Config v2: an `Action::Maschine` binding type. v1 files are migrated: buttons
+  still on their v1 defaults switch to their Maschine function, and user
+  changes are kept. Checked on the live config: it now reads `version = 2`.
+- MIDI routing is a setting (split / per sound / per group), as the user asked.
+- Coverage table: docs/feature-parity.md. 43 unit tests pass.
+- MIDI loopback still not set up. The current Windows MIDI Services runtime is
+  1.0.14-rc and may need an Insider build (microsoft.github.io/MIDI/get-latest).
+  loopMIDI is on winget as `TobiasErichsen.loopMIDI`. The user's config now
+  points at Microsoft GS Wavetable Synth, which at least makes sound.

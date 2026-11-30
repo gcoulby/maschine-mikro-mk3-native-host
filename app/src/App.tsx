@@ -1,5 +1,5 @@
 import { useCallback, useState, type ComponentType, type ReactNode } from "react";
-import { Cable, Gauge, Grid3x3, Info, Keyboard, LayoutDashboard, Lightbulb, TriangleAlert } from "lucide-react";
+import { Cable, Drum, Gauge, Grid3x3, Info, Keyboard, LayoutDashboard, Lightbulb, TriangleAlert } from "lucide-react";
 import { useMikro, type Mikro } from "@/hooks/useMikro";
 import { AboutPage } from "@/pages/AboutPage";
 import { LightsPage } from "@/pages/LightsPage";
@@ -7,12 +7,14 @@ import { MappingPage, type Selection } from "@/pages/MappingPage";
 import { MidiPage } from "@/pages/MidiPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { PadFeelPage } from "@/pages/PadFeelPage";
+import { PerformPage } from "@/pages/PerformPage";
 import { cn } from "@/lib/utils";
 
-export type Page = "overview" | "mapping" | "pads" | "midi" | "lights" | "about";
+export type Page = "overview" | "perform" | "mapping" | "pads" | "midi" | "lights" | "about";
 
 const NAV: { id: Page; label: string; icon: ComponentType<{ className?: string }> }[] = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "perform", label: "Perform", icon: Drum },
   { id: "mapping", label: "Mapping", icon: Grid3x3 },
   { id: "pads", label: "Pad feel", icon: Gauge },
   { id: "midi", label: "MIDI", icon: Cable },
@@ -166,6 +168,8 @@ export default function App() {
               <div className="grid h-64 place-items-center text-sm text-muted-foreground">Loading…</div>
             ) : page === "overview" ? (
               <OverviewPage m={m} go={go} />
+            ) : page === "perform" ? (
+              <PerformPage m={m} />
             ) : page === "mapping" ? (
               <MappingPage m={m} selected={selected} onSelect={setSelected} />
             ) : page === "pads" ? (

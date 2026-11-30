@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Circle, Keyboard, Music, SlidersHorizontal, X } from "lucide-react";
+import { Circle, Keyboard, Music, SlidersHorizontal, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, NumberInput } from "@/components/fields";
@@ -14,6 +14,7 @@ const DEFAULTS: Record<Kind, Action> = {
   key: { type: "key", keys: "" },
   cc: { type: "cc", cc: 20, on: 127, off: 0 },
   note: { type: "note", note: 60, velocity: 100 },
+  maschine: { type: "maschine" },
 };
 
 const KINDS: { kind: Kind; label: string; icon: typeof Keyboard }[] = [
@@ -83,11 +84,21 @@ function KeyRecorder({ value, onChange }: { value: string; onChange: (v: string)
 }
 
 /** Edit one binding: none / key / CC / note. */
-export function ActionEditor({ action, onChange }: { action: Action | undefined; onChange: (a: Action | undefined) => void }) {
+/**
+ * Edit one binding: none / Maschine function / key / CC / note.
+ * `maschine` is the control's built-in function, if it has one.
+ */
+export function ActionEditor({ action, onChange, maschine, shiftLayer }: {
+  action: Action | undefined;
+  onChange: (a: Action | undefined) => void;
+  maschine?: string;
+  shiftLayer?: boolean;
+}) {
+  const kinds = maschine ? [{ kind: "maschine" as Kind, label: "Maschine", icon: Sparkles }, ...KINDS] : KINDS;
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap gap-1.5">
-        {KINDS.map(({ kind, label, icon: Icon }) => (
+        {kinds.map(({ kind, label, icon: Icon }) => (
           <Button
             key={kind}
             variant={action?.type === kind ? "default" : "outline"}
@@ -105,7 +116,12 @@ export function ActionEditor({ action, onChange }: { action: Action | undefined;
         )}
       </div>
 
-      {!action && <p className="text-xs text-muted-foreground">Does nothing.</p>}
+      {!action && (
+        <p className="text-xs text-muted-foreground">
+          {shiftLayer && maschine ? "Uses the SHIFT variant of the Maschine function, if it has one." : "Does nothing."}
+        </p>
+      )}
+      {action?.type === "maschine" && <p className="text-xs leading-relaxed text-muted-foreground">{maschine ?? "This control has no Maschine function."}</p>}
 
       {action?.type === "key" && <KeyRecorder value={action.keys} onChange={(keys) => onChange({ ...action, keys })} />}
 

@@ -15,6 +15,8 @@ use serde::Serialize;
 use crate::config::Config;
 use crate::device::{Device, DeviceMsg, DeviceStatus};
 use crate::engine::{Effect, Engine, LastHit};
+use crate::perform::{PerformCmd, PerformView};
+use crate::session::Session;
 use crate::midi::{self, MidiOut};
 use crate::{keys, procs};
 
@@ -40,6 +42,7 @@ pub struct Snapshot {
     pub encoder: i32,
     pub shift: bool,
     pub last_hit: Option<LastHit>,
+    pub transport: PerformView,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -50,6 +53,8 @@ pub enum UiEvent {
     Log { text: String },
     /// The config file changed on disk; the UI should re-fetch it.
     ConfigChanged,
+    /// Performance session (mode, scale, tempo, patterns) changed.
+    Session(Session),
 }
 
 pub type Emit = Arc<dyn Fn(UiEvent) + Send + Sync>;
@@ -58,6 +63,7 @@ enum Cmd {
     SetConfig(Config, Vec<String>),
     PauseKeys(bool),
     TestNote,
+    Perform(PerformCmd),
     Shutdown,
 }
 
@@ -65,6 +71,7 @@ pub struct Runtime {
     tx: Sender<Cmd>,
     status: Arc<Mutex<StatusInfo>>,
     current: Arc<Mutex<Config>>,
+    session: Arc<Mutex<Session>>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -80,14 +87,17 @@ impl Runtime {
             keys_paused: false,
         }));
         let current = Arc::new(Mutex::new(cfg.clone()));
+        let sess = Session::load();
+        let session = Arc::new(Mutex::new(sess.clone()));
         let (tx, rx) = unbounded();
         let st = status.clone();
         let cur = current.clone();
+        let se = session.clone();
         let thread = std::thread::Builder::new()
             .name("mikro-engine".into())
-            .spawn(move || engine_thread(cfg, rx, st, cur, emit))
+            .spawn(move || engine_thread(cfg, sess, rx, st, cur, se, emit))
             .expect("spawn engine thread");
-        Runtime { tx, status, current, thread: Some(thread) }
+        Runtime { tx, status, current, session, thread: Some(thread) }
     }
 
     pub fn set_config(&self, cfg: Config, warnings: Vec<String>) {
@@ -99,6 +109,16 @@ impl Runtime {
     /// select it in the UI doesn't type into the UI.
     pub fn pause_keys(&self, paused: bool) {
         let _ = self.tx.send(Cmd::PauseKeys(paused));
+    }
+
+    /// A command from the UI for the performance layer.
+    pub fn perform(&self, c: PerformCmd) {
+        let _ = self.tx.send(Cmd::Perform(c));
+    }
+
+    /// The current performance session.
+    pub fn session(&self) -> Session {
+        self.session.lock().clone()
     }
 
     /// Send a short middle-C note on the configured channel.
@@ -150,6 +170,8 @@ struct Ctx {
     keys_down: Vec<String>,
     /// Note-off for the test note, and when to send it.
     pending_off: Option<(Instant, Vec<u8>)>,
+    midi_warning: Option<String>,
+    ni_warning: Option<String>,
 }
 
 impl Ctx {
@@ -210,7 +232,7 @@ impl Ctx {
         self.status_dirty = true;
     }
 
-    fn try_midi(&mut self, port: &str, engine: &mut Engine) {
+    fn try_midi(&mut self, port: &str, _engine: &mut Engine) {
         if self.midi.is_some() || Instant::now() < self.midi_retry_at {
             return;
         }
@@ -230,10 +252,7 @@ impl Ctx {
             self.status_dirty = true;
         }
         drop(s);
-        engine.set_status_line(match name {
-            Some(n) => format!("MIDI {n}"),
-            None => "NO MIDI PORT".into(),
-        });
+        self.midi_warning = if name.is_some() { None } else { Some("NO MIDI PORT".into()) };
     }
 }
 
@@ -255,11 +274,23 @@ fn apply_config(engine: &mut Engine, ctx: &mut Ctx, c: Config, w: Vec<String>, n
     engine.set_config(c)
 }
 
-fn engine_thread(cfg: Config, rx: crossbeam_channel::Receiver<Cmd>, status: Arc<Mutex<StatusInfo>>, current: Arc<Mutex<Config>>, emit: Emit) {
+fn engine_thread(
+    cfg: Config,
+    sess: Session,
+    rx: crossbeam_channel::Receiver<Cmd>,
+    status: Arc<Mutex<StatusInfo>>,
+    current: Arc<Mutex<Config>>,
+    session: Arc<Mutex<Session>>,
+    emit: Emit,
+) {
     let (dtx, drx) = unbounded();
     let device = Device::spawn(dtx);
-    let mut engine = Engine::new(cfg);
-    let mut ctx = Ctx { midi: None, midi_retry_at: Instant::now(), status, emit, status_dirty: true, current, keys_paused: false, keys_down: vec![], pending_off: None };
+    let mut engine = Engine::new(cfg, sess);
+    let mut session_seen = engine.perform.version;
+    let mut session_emit_at = Instant::now();
+    let mut session_saved = engine.perform.version;
+    let mut session_save_at = Instant::now();
+    let mut ctx = Ctx { midi: None, midi_retry_at: Instant::now(), status, emit, status_dirty: true, current, keys_paused: false, keys_down: vec![], pending_off: None, midi_warning: None, ni_warning: None };
 
     let mut last_ni_check = Instant::now() - Duration::from_secs(10);
     let mut last_snapshot: Option<Snapshot> = None;
@@ -299,6 +330,10 @@ fn engine_thread(cfg: Config, rx: crossbeam_channel::Receiver<Cmd>, status: Arc<
                     feedback_dirty = true;
                 }
                 Ok(Cmd::PauseKeys(p)) => ctx.set_keys_paused(p),
+                Ok(Cmd::Perform(c)) => {
+                    fx = engine.command(c);
+                    feedback_dirty = true;
+                }
                 Ok(Cmd::TestNote) => {
                     let ch = engine.channel();
                     match ctx.midi.as_ref().map(|m| m.name()) {
@@ -368,10 +403,32 @@ fn engine_thread(cfg: Config, rx: crossbeam_channel::Receiver<Cmd>, status: Arc<
                 feedback_dirty = true;
             }
             drop(s);
-            engine.set_warning(apps.first().map(|a| format!("CLOSE {a} (LED CONFLICT)")));
+            ctx.ni_warning = apps.first().map(|a| format!("CLOSE {}", a.to_uppercase()));
         }
 
-        if feedback_dirty || now.duration_since(last_feedback) >= Duration::from_millis(250) {
+        engine.set_warning(ctx.ni_warning.clone().or(ctx.midi_warning.clone()));
+
+        // Session: tell the UI (max 10 Hz) and save (2 s after the last change).
+        let v = engine.perform.version;
+        if v != session_seen && now.duration_since(session_emit_at) >= Duration::from_millis(100) {
+            session_seen = v;
+            session_emit_at = now;
+            session_save_at = now;
+            let s = engine.perform.s.clone();
+            *session.lock() = s.clone();
+            (ctx.emit)(UiEvent::Session(s));
+            feedback_dirty = true;
+        }
+        if session_seen != session_saved && now.duration_since(session_save_at) >= Duration::from_secs(2) {
+            session_saved = session_seen;
+            if let Err(e) = engine.perform.s.save() {
+                (ctx.emit)(UiEvent::Log { text: format!("session not saved: {e}") });
+            }
+        }
+
+        // The sequencer animates the LEDs; refresh at ~30 Hz while running.
+        let anim = engine.view().playing || engine.view().count_in;
+        if feedback_dirty || now.duration_since(last_feedback) >= Duration::from_millis(if anim { 30 } else { 250 }) {
             device.set_leds(engine.leds());
             device.set_display(&engine.display());
             feedback_dirty = false;
@@ -394,6 +451,7 @@ fn engine_thread(cfg: Config, rx: crossbeam_channel::Receiver<Cmd>, status: Arc<
                 encoder: engine.encoder_count(),
                 shift: engine.shift(),
                 last_hit: engine.last_hit(),
+                transport: engine.view(),
             };
             if last_snapshot.as_ref() != Some(&snap) {
                 (ctx.emit)(UiEvent::Snapshot(snap.clone()));
@@ -402,5 +460,6 @@ fn engine_thread(cfg: Config, rx: crossbeam_channel::Receiver<Cmd>, status: Arc<
             last_snapshot_at = now;
         }
     }
+    let _ = engine.perform.s.save();
     device.shutdown();
 }

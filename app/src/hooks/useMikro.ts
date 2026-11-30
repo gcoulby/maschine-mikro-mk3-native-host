@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, onMikroEvent } from "@/lib/api";
-import type { Config, Controls, Snapshot, StatusInfo } from "@/lib/types";
+import { api, onMikroEvent, type MusicTables } from "@/lib/api";
+import type { Config, Controls, PerformCmd, Session, Snapshot, StatusInfo } from "@/lib/types";
 
 export interface LogEntry {
   id: number;
@@ -18,6 +18,7 @@ const EMPTY_SNAPSHOT: Snapshot = {
   encoder: 0,
   shift: false,
   last_hit: null,
+  transport: null,
 };
 
 /** Wait this long after the last edit before writing the config. */
@@ -34,6 +35,8 @@ export function useMikro() {
   const [log, setLog] = useState<LogEntry[]>([]);
   const [config, setConfig] = useState<Config | null>(null);
   const [controls, setControls] = useState<Controls | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [music, setMusic] = useState<MusicTables | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
   const logId = useRef(0);
@@ -70,6 +73,8 @@ export function useMikro() {
   useEffect(() => {
     api.status().then(setStatus);
     api.controls().then(setControls);
+    api.session().then(setSession);
+    api.music().then(setMusic);
     reloadConfig();
     const un = onMikroEvent((e) => {
       switch (e.kind) {
@@ -88,6 +93,11 @@ export function useMikro() {
             [{ id: ++logId.current, time: new Date().toLocaleTimeString(), text: e.text }, ...l].slice(0, 200),
           );
           break;
+        case "session": {
+          const { kind: _k, ...s } = e;
+          setSession(s);
+          break;
+        }
         case "config_changed":
           // Edited by hand on disk. A pending UI edit wins; otherwise take it.
           if (!timer.current) reloadConfig();
@@ -130,6 +140,9 @@ export function useMikro() {
     clearLog: () => setLog([]),
     config,
     controls,
+    session,
+    music,
+    perform: (cmd: PerformCmd) => api.perform(cmd),
     saveState,
     saveError,
     update,

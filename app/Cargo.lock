@@ -1892,6 +1892,7 @@ dependencies = [
  "midir",
  "parking_lot",
  "serde",
+ "serde_json",
  "toml 0.8.23",
  "windows 0.58.0",
 ]

@@ -112,7 +112,7 @@ function Monitor({ m }: { m: Mikro }) {
         </div>
         <dl className="grid min-w-48 flex-1 grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-xs">
           <dt className="text-muted-foreground">Last hit</dt>
-          <dd className="tabular-nums">{hit ? `Pad ${hit.pad} → ${noteName(hit.note)}, velocity ${hit.velocity}` : "—"}</dd>
+          <dd className="tabular-nums">{hit ? `Pad ${hit.pad}, velocity ${hit.velocity}` : "—"}</dd>
           <dt className="text-muted-foreground">Strip</dt>
           <dd>
             <div className="relative mt-1 h-1.5 rounded-full bg-muted">

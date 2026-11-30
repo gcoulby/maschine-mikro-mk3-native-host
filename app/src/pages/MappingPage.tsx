@@ -7,7 +7,7 @@ import { ActionEditor } from "@/components/ActionEditor";
 import { Field, NumberInput, PageHeader, Section } from "@/components/fields";
 import type { Mikro } from "@/hooks/useMikro";
 import { bitSet, describeAction, label, noteName, padNumber } from "@/lib/format";
-import type { Action, EncoderMode, StripMode } from "@/lib/types";
+import type { Action, EncoderMode, StripFn } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export type Selection =
@@ -114,7 +114,7 @@ function DeviceMap({ m, layer, selected, onSelect }: {
           {s.strip > 0 && (
             <span className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-foreground" style={{ left: `${((s.strip - 1) / 199) * 92 + 4}%` }} />
           )}
-          <span className="font-mono text-[9px] text-muted-foreground">{s.strip > 0 ? "" : c.strip.mode === "off" ? "off" : c.strip.mode === "cc" ? `CC ${c.strip.cc}` : "pitch bend"}</span>
+          <span className="font-mono text-[9px] text-muted-foreground">{s.strip > 0 ? "" : STRIP_LABEL[m.session?.strip ?? "pitch"]}</span>
         </button>
         <div className="mt-2 grid gap-1.5">
           {row4(["restart", "erase", "tap", "follow"])}
@@ -181,6 +181,7 @@ function LayerBlock({ title, hint, children }: { title: string; hint?: string; c
 
 function BindingPair({ m, name }: { m: Mikro; name: string }) {
   const c = m.config!;
+  const fn = m.controls?.maschine.find(([n]) => n === name)?.[1];
   const set = (layer: Layer, a: Action | undefined) =>
     m.update((d) => {
       if (a) d[layer][name] = a;
@@ -189,10 +190,10 @@ function BindingPair({ m, name }: { m: Mikro; name: string }) {
   return (
     <>
       <LayerBlock title="Press">
-        <ActionEditor action={c.bindings[name]} onChange={(a) => set("bindings", a)} />
+        <ActionEditor action={c.bindings[name]} onChange={(a) => set("bindings", a)} maschine={fn} />
       </LayerBlock>
       <LayerBlock title="SHIFT + press">
-        <ActionEditor action={c.bindings_shift[name]} onChange={(a) => set("bindings_shift", a)} />
+        <ActionEditor action={c.bindings_shift[name]} onChange={(a) => set("bindings_shift", a)} maschine={fn} shiftLayer />
       </LayerBlock>
     </>
   );
@@ -243,30 +244,35 @@ function PadInspector({ m, n }: { m: Mikro; n: number }) {
   );
 }
 
+const STRIP_LABEL: Record<StripFn, string> = { off: "off", pitch: "pitch bend", mod: "mod wheel", perform: "perform", notes: "strum notes" };
+
 function StripInspector({ m }: { m: Mikro }) {
   const c = m.config!;
+  const fn = m.session?.strip ?? "pitch";
   return (
-    <LayerBlock title="Touch" hint="Position 1–200 from the hardware.">
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Sends">
-          <Select value={c.strip.mode} onValueChange={(v: StripMode) => m.update((d) => void (d.strip.mode = v))}>
+    <LayerBlock title="Touch" hint="Chosen live with PITCH, MOD, PERFORM and NOTES above the strip (press the lit one again to turn it off).">
+      <div className="grid gap-3">
+        <Field label="Strip sends">
+          <Select value={fn} onValueChange={(v: StripFn) => m.perform({ cmd: "set_strip", value: v })}>
             <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
             <SelectContent>
-              <SelectItem value="pitch_bend">Pitch bend</SelectItem>
-              <SelectItem value="cc">MIDI CC</SelectItem>
+              <SelectItem value="pitch">Pitch bend (springs back)</SelectItem>
+              <SelectItem value="mod">Mod wheel (holds)</SelectItem>
+              <SelectItem value="perform">Perform CC (holds)</SelectItem>
+              <SelectItem value="notes">Strum the pads' notes</SelectItem>
               <SelectItem value="off">Nothing</SelectItem>
             </SelectContent>
           </Select>
         </Field>
-        {c.strip.mode === "cc" && (
-          <Field label="CC number" hint="1 = mod wheel">
-            <NumberInput value={c.strip.cc} min={0} max={127} onChange={(v) => m.update((d) => void (d.strip.cc = v))} />
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="MOD sends CC">
+            <NumberInput value={c.strip.mod_cc} min={0} max={127} onChange={(v) => m.update((d) => void (d.strip.mod_cc = v))} />
           </Field>
-        )}
+          <Field label="PERFORM sends CC">
+            <NumberInput value={c.strip.perform_cc} min={0} max={127} onChange={(v) => m.update((d) => void (d.strip.perform_cc = v))} />
+          </Field>
+        </div>
       </div>
-      <p className="mt-2 text-[11px] text-muted-foreground">
-        {c.strip.mode === "pitch_bend" ? "Springs back to centre when you let go." : c.strip.mode === "cc" ? "Holds the last value when you let go." : ""}
-      </p>
     </LayerBlock>
   );
 }
@@ -301,6 +307,7 @@ function EncoderInspector({ m }: { m: Mikro }) {
             <Select value={c.encoder.mode} onValueChange={(v: EncoderMode) => m.update((d) => void (d.encoder.mode = v))}>
               <SelectTrigger className="h-8"><SelectValue /></SelectTrigger>
               <SelectContent>
+                <SelectItem value="maschine">The screen (Maschine)</SelectItem>
                 <SelectItem value="cc_relative">Relative CC</SelectItem>
                 <SelectItem value="bindings">A binding per click</SelectItem>
                 <SelectItem value="off">Nothing</SelectItem>
@@ -313,6 +320,9 @@ function EncoderInspector({ m }: { m: Mikro }) {
             </Field>
           )}
         </div>
+        {c.encoder.mode === "maschine" && (
+          <p className="mt-2 text-[11px] text-muted-foreground">Edits whatever the Mikro screen shows: root, scale, tempo, step page, control parameters and so on. LEFT/RIGHT change the parameter.</p>
+        )}
         {c.encoder.mode === "cc_relative" && (
           <p className="mt-2 text-[11px] text-muted-foreground">Sends 64 + clicks (65 = one step clockwise). Set the DAW control to relative, “binary offset”.</p>
         )}

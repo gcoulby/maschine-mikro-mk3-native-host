@@ -28,10 +28,18 @@ export function LightsPage({ m }: { m: Mikro }) {
             {num("strip_on", "Finger position")}
           </div>
         </Section>
-        <Section title="Pads" description="Pads light up according to how hard they're hit.">
+        <Section title="Pads" description="Four levels used by all the pad modes.">
           <div className="grid gap-3">
-            <div className="grid grid-cols-3 gap-3">{num("pad_idle", "At rest")}</div>
-            <Field label="When hit, soft → hard">
+            <div className="grid grid-cols-4 gap-3">
+              {num("pad_idle", "Off")}
+              {num("pad_dim", "Dim")}
+              {num("pad_mid", "Medium")}
+              {num("pad_bright", "Bright")}
+            </div>
+            <p className="text-[11px] text-muted-foreground">
+              Dim: available pads, sounds with notes, scale notes. Medium: selected sound, root notes, set steps. Bright: playing, playhead, current pattern.
+            </p>
+            <Field label="16 velocities, soft → hard">
               <div className="grid grid-cols-4 gap-2">
                 {l.pad_levels.map((lv, i) => (
                   <NumberInput

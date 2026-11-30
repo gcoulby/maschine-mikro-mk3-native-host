@@ -28,7 +28,7 @@ fn main() -> anyhow::Result<()> {
     let seconds: Option<u64> = args.iter().position(|a| a == "--seconds").and_then(|i| args.get(i + 1)).and_then(|s| s.parse().ok());
 
     let emit: mikro_core::Emit = Arc::new(|ev: UiEvent| match ev {
-        UiEvent::Snapshot(_) => {}
+        UiEvent::Snapshot(_) | UiEvent::Session(_) => {}
         UiEvent::Status(s) => println!("[status] {}", serde_json_like(&s)),
         UiEvent::Log { text } => println!("[action] {text}"),
         UiEvent::ConfigChanged => println!("[config] reloaded"),

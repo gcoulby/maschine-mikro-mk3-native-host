@@ -16,6 +16,8 @@ pub enum Action {
     Cc { cc: u8, on: u8, off: Option<u8> },
     /// MIDI note, on while held.
     Note { note: u8, velocity: u8 },
+    /// The button's Maschine function (see `MASCHINE_FUNCTIONS`).
+    Maschine,
 }
 
 impl Action {
@@ -24,6 +26,7 @@ impl Action {
             Action::Key { keys } => format!("KEY {keys}"),
             Action::Cc { cc, .. } => format!("CC {cc}"),
             Action::Note { note, .. } => format!("NOTE {note}"),
+            Action::Maschine => "MASCHINE".into(),
         }
     }
 }
@@ -33,13 +36,63 @@ impl Action {
 pub struct MidiConfig {
     /// Case-insensitive substring of the output port name ("" = no MIDI).
     pub port: String,
-    /// MIDI channel 1..=16.
+    /// MIDI channel 1..=16 for CC/note bindings and Control mode.
     pub channel: u8,
+    /// How notes are spread over channels. Group channels are set per group.
+    pub routing: Routing,
+}
+
+/// Note routing. Maschine plays samples; over MIDI a "sound" is a channel and
+/// a note, so this picks which.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum Routing {
+    /// Pad mode on the group channel, keyboard/chords on the group keys channel.
+    #[default]
+    Split,
+    /// Sound (pad) N on channel N; keyboard/chords play the selected sound's channel.
+    PerSound,
+    /// Everything a group plays on its channel.
+    PerGroup,
 }
 
 impl Default for MidiConfig {
     fn default() -> Self {
-        Self { port: "loopMIDI".into(), channel: 1 }
+        Self { port: "loopMIDI".into(), channel: 1, routing: Routing::Split }
+    }
+}
+
+/// Control mode (PLUG-IN): CC numbers for the 8 parameters and 8 macros.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ControlConfig {
+    pub ccs: [u8; 8],
+    pub macro_ccs: [u8; 8],
+}
+
+impl Default for ControlConfig {
+    fn default() -> Self {
+        Self { ccs: [70, 71, 72, 73, 74, 75, 76, 77], macro_ccs: [102, 103, 104, 105, 106, 107, 108, 109] }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TransportConfig {
+    /// Send MIDI clock (24 ppqn) so other apps can follow the tempo.
+    pub send_clock: bool,
+    /// Send MIDI Start/Stop with PLAY/STOP.
+    pub send_start_stop: bool,
+    /// Metronome output: notes on this channel (accent = note + 12).
+    pub metronome_channel: u8,
+    pub metronome_note: u8,
+    /// Snap recorded notes to the step grid.
+    pub record_quantize: bool,
+}
+
+impl Default for TransportConfig {
+    fn default() -> Self {
+        Self { send_clock: true, send_start_stop: true, metronome_channel: 16, metronome_note: 60, record_quantize: true }
     }
 }
 
@@ -82,26 +135,18 @@ impl Default for PadConfig {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum StripMode {
-    Off,
-    /// Pitch bend, springs back to centre on release.
-    PitchBend,
-    /// Control change, holds the last value.
-    Cc,
-}
-
+/// What the strip sends is chosen live with PITCH / MOD / PERFORM / NOTES
+/// (session state). These are the CC numbers for MOD and PERFORM.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct StripConfig {
-    pub mode: StripMode,
-    pub cc: u8,
+    pub mod_cc: u8,
+    pub perform_cc: u8,
 }
 
 impl Default for StripConfig {
     fn default() -> Self {
-        Self { mode: StripMode::PitchBend, cc: 1 }
+        Self { mod_cc: 1, perform_cc: 11 }
     }
 }
 
@@ -109,6 +154,8 @@ impl Default for StripConfig {
 #[serde(rename_all = "snake_case")]
 pub enum EncoderMode {
     Off,
+    /// Edit the parameter on the Mikro's screen (Maschine behaviour).
+    Maschine,
     /// Relative CC, binary offset: 64 + delta.
     CcRelative,
     /// Use the `encoder_cw` / `encoder_ccw` bindings (one tap per detent).
@@ -124,7 +171,7 @@ pub struct EncoderConfig {
 
 impl Default for EncoderConfig {
     fn default() -> Self {
-        Self { mode: EncoderMode::CcRelative, cc: 14 }
+        Self { mode: EncoderMode::Maschine, cc: 14 }
     }
 }
 
@@ -137,7 +184,12 @@ pub struct LedConfig {
     pub button_off: u8,
     pub button_bound: u8,
     pub button_on: u8,
+    /// Pad off (also unlit steps).
     pub pad_idle: u8,
+    /// Pad roles: available / in use, selected or root, playhead or active.
+    pub pad_dim: u8,
+    pub pad_mid: u8,
+    pub pad_bright: u8,
     /// Pad LED value by velocity quarter (soft .. hard).
     pub pad_levels: [u8; 4],
     pub strip_on: u8,
@@ -151,6 +203,9 @@ impl Default for LedConfig {
             button_bound: 125,
             button_on: 127,
             pad_idle: 0,
+            pad_dim: 125,
+            pad_mid: 126,
+            pad_bright: 127,
             pad_levels: [124, 125, 126, 127],
             strip_on: 127,
             strip_idle: 125,
@@ -161,7 +216,12 @@ impl Default for LedConfig {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    /// File format version (2 = Maschine functions). Missing = 1.
+    #[serde(default = "v1")]
+    pub version: u32,
     pub midi: MidiConfig,
+    pub transport: TransportConfig,
+    pub control: ControlConfig,
     pub pads: PadConfig,
     pub strip: StripConfig,
     pub encoder: EncoderConfig,
@@ -183,19 +243,17 @@ impl Default for Config {
             }
             bindings.insert(name.to_string(), Action::Cc { cc: 20 + bit, on: 127, off: Some(0) });
         }
-        // A few universal keyboard shortcuts.
-        bindings.insert("play".into(), Action::Key { keys: "Space".into() });
-        bindings.insert("left".into(), Action::Key { keys: "Left".into() });
-        bindings.insert("right".into(), Action::Key { keys: "Right".into() });
-
-        let mut bindings_shift = BTreeMap::new();
-        bindings_shift.insert("left".into(), Action::Key { keys: "Ctrl+Z".into() });
-        bindings_shift.insert("right".into(), Action::Key { keys: "Ctrl+Y".into() });
-        bindings_shift.insert("encoder_cw".into(), Action::Key { keys: "Right".into() });
-        bindings_shift.insert("encoder_ccw".into(), Action::Key { keys: "Left".into() });
+        // Buttons with a Maschine function use it.
+        for (name, _) in MASCHINE_FUNCTIONS {
+            bindings.insert(name.to_string(), Action::Maschine);
+        }
+        let bindings_shift = BTreeMap::new();
 
         Self {
+            version: CONFIG_VERSION,
             midi: MidiConfig::default(),
+            transport: TransportConfig::default(),
+            control: ControlConfig::default(),
             pads: PadConfig::default(),
             strip: StripConfig::default(),
             encoder: EncoderConfig::default(),
@@ -204,6 +262,55 @@ impl Default for Config {
             bindings_shift,
         }
     }
+}
+
+pub const CONFIG_VERSION: u32 = 2;
+
+fn v1() -> u32 {
+    1
+}
+
+/// Controls with a built-in Maschine function, and what it does.
+pub const MASCHINE_FUNCTIONS: &[(&str, &str)] = &[
+    ("pad_mode", "Pad mode: each pad plays one sound."),
+    ("keyboard", "Keyboard mode: the selected sound across the pads, in the chosen scale from the root note."),
+    ("chords", "Chords mode: each pad plays a chord (Harmonizer in the scale, or a Chord Set)."),
+    ("step", "Step mode: the pads become 16 steps of the selected sound."),
+    ("fixed_vel", "Fixed velocity on/off. SHIFT: 16 velocities of the selected sound (pad mode)."),
+    ("note_repeat", "Hold with pads for note repeat (pad mode) or arpeggio (keyboard/chords). Turn the encoder for the rate. SHIFT: latch."),
+    ("play", "Start / stop the sequencer."),
+    ("rec", "Record into the pattern (starts playback if stopped). SHIFT: one-bar count-in."),
+    ("stop", "Stop and go back to the start."),
+    ("restart", "Restart the pattern from the top."),
+    ("erase", "Hold with a pad to erase that sound's notes. On pattern pads: clear the pattern."),
+    ("tap", "Tap the tempo. SHIFT: metronome on/off."),
+    ("follow", "Step pages follow the playhead."),
+    ("volume", "Encoder edits volume (CC 7), or the velocity of held steps."),
+    ("swing", "Encoder edits swing, or nudges held steps."),
+    ("tempo", "Encoder edits tempo, or tunes held steps."),
+    ("left", "Previous parameter on the screen."),
+    ("right", "Next parameter on the screen."),
+    ("pitch", "Strip sends pitch bend."),
+    ("mod", "Strip sends the mod wheel."),
+    ("perform", "Strip sends the perform CC."),
+    ("notes", "Strip strums the notes on the pads."),
+    ("select", "Hold with a pad to select that sound without playing it."),
+    ("mute", "Pads mute sounds in the sequencer. Tap to latch, hold for momentary."),
+    ("solo", "Pads solo sounds in the sequencer. Tap to latch, hold for momentary."),
+    ("pattern", "Pads pick one of 16 patterns. With ERASE: clear it. With DUPLICATE: copy the current pattern there."),
+    ("duplicate", "Press a pad, then another, to copy a sound's notes. In Pattern/Scene mode, copies there. SHIFT: double the pattern."),
+    ("group", "Hold and press pads 9-16 to pick group A-H. With MUTE/SOLO: mute/solo groups. SHIFT: Step mode."),
+    ("scene", "Pads pick one of 16 scenes (which pattern each group plays). An empty pad stores the current one."),
+    ("events", "Pads pick a sound; the encoder moves, tunes, re-velocities or lengthens all its notes."),
+    ("variation", "Pads apply Humanize or Random (choose with the arrows) to that sound's notes."),
+    ("plugin", "Control mode: the encoder sends 8 CC parameters (arrows to page). SHIFT: 8 macros."),
+    ("auto", "Hold and move the strip or encoder to record automation while playing."),
+    ("lock", "Store a snapshot of the control values; press again to recall it. SHIFT: forget it."),
+    ("maschine", "Sends its CC. SHIFT: MIDI mode (pads and buttons send plain notes and CCs)."),
+];
+
+pub fn maschine_function(name: &str) -> Option<&'static str> {
+    MASCHINE_FUNCTIONS.iter().find(|(n, _)| *n == name).map(|(_, d)| *d)
 }
 
 /// Names usable as binding keys: all buttons except SHIFT (the layer key) and
@@ -244,6 +351,11 @@ impl Config {
         for n in p.notes.iter_mut() {
             *n = (*n).min(127);
         }
+        for v in self.control.ccs.iter_mut().chain(self.control.macro_ccs.iter_mut()) {
+            *v = (*v).min(127);
+        }
+        self.transport.metronome_channel = self.transport.metronome_channel.clamp(1, 16);
+        self.transport.metronome_note = self.transport.metronome_note.min(115);
         let valid = bindable_names();
         for (layer, map) in [("bindings", &mut self.bindings), ("bindings_shift", &mut self.bindings_shift)] {
             let bad: Vec<String> = map.keys().filter(|k| !valid.contains(&k.as_str())).cloned().collect();
@@ -251,8 +363,46 @@ impl Config {
                 w.push(format!("{layer}.{k}: unknown control, ignored"));
                 map.remove(&k);
             }
+            let no_fn: Vec<String> =
+                map.iter().filter(|(k, a)| **a == Action::Maschine && maschine_function(k).is_none()).map(|(k, _)| k.clone()).collect();
+            for k in no_fn {
+                w.push(format!("{layer}.{k}: has no Maschine function, ignored"));
+                map.remove(&k);
+            }
         }
         w
+    }
+
+    /// Upgrade a v1 file: buttons still on their v1 default binding get their
+    /// Maschine function. Anything the user changed is kept.
+    pub fn migrate(&mut self) -> Option<String> {
+        if self.version >= CONFIG_VERSION {
+            return None;
+        }
+        let mut changed = 0;
+        for (name, _) in MASCHINE_FUNCTIONS {
+            let Some(bit) = crate::protocol::button_index(name) else { continue };
+            let v1 = match *name {
+                "play" => Action::Key { keys: "Space".into() },
+                "left" => Action::Key { keys: "Left".into() },
+                "right" => Action::Key { keys: "Right".into() },
+                _ => Action::Cc { cc: 20 + bit, on: 127, off: Some(0) },
+            };
+            if self.bindings.get(*name).map_or(true, |a| *a == v1) {
+                self.bindings.insert(name.to_string(), Action::Maschine);
+                changed += 1;
+            }
+        }
+        for (name, keys) in [("left", "Ctrl+Z"), ("right", "Ctrl+Y"), ("encoder_cw", "Right"), ("encoder_ccw", "Left")] {
+            if self.bindings_shift.get(name) == Some(&Action::Key { keys: keys.into() }) {
+                self.bindings_shift.remove(name);
+            }
+        }
+        if self.encoder.mode == EncoderMode::CcRelative && self.encoder.cc == 14 {
+            self.encoder.mode = EncoderMode::Maschine;
+        }
+        self.version = CONFIG_VERSION;
+        Some(format!("config upgraded: {changed} buttons now use their Maschine function"))
     }
 
     pub fn path() -> PathBuf {
@@ -271,7 +421,13 @@ impl Config {
         let text = std::fs::read_to_string(&path)?;
         let mut cfg: Config = toml::from_str(&text)
             .map_err(|e| anyhow::anyhow!("{}: {e}", path.display()))?;
-        let w = cfg.sanitize();
+        let mut w = vec![];
+        if let Some(m) = cfg.migrate() {
+            w.push(m);
+            cfg.sanitize();
+            cfg.save()?;
+        }
+        w.extend(cfg.sanitize());
         Ok((cfg, w))
     }
 
@@ -306,6 +462,19 @@ mod tests {
         let c: Config = toml::from_str("[midi]\nchannel = 10\n").unwrap();
         assert_eq!(c.midi.channel, 10);
         assert_eq!(c.pads.notes[0], 36);
+    }
+
+    #[test]
+    fn v1_file_migrates_untouched_buttons_only() {
+        let mut c: Config = toml::from_str(
+            "[bindings.play]\ntype = \"key\"\nkeys = \"Space\"\n[bindings.rec]\ntype = \"key\"\nkeys = \"R\"\n",
+        )
+        .unwrap();
+        assert_eq!(c.version, 1);
+        assert!(c.migrate().is_some());
+        assert_eq!(c.bindings["play"], Action::Maschine);
+        assert_eq!(c.bindings["rec"], Action::Key { keys: "R".into() }, "user change kept");
+        assert_eq!(c.version, CONFIG_VERSION);
     }
 
     #[test]

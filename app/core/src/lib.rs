@@ -4,6 +4,10 @@
 pub mod config;
 pub mod device;
 pub mod display;
+pub mod font5x7;
+pub mod music;
+pub mod perform;
+pub mod session;
 pub mod engine;
 pub mod keys;
 pub mod midi;

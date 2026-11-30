@@ -3,7 +3,9 @@
 
 use std::sync::Arc;
 
-use mikro_core::config::{bindable_names, Config};
+use mikro_core::config::{bindable_names, Config, MASCHINE_FUNCTIONS};
+use mikro_core::perform::PerformCmd;
+use mikro_core::session::Session;
 use mikro_core::protocol::BUTTON_NAMES;
 use mikro_core::{midi, Runtime, StatusInfo, UiEvent};
 use parking_lot::Mutex;
@@ -20,6 +22,8 @@ struct Controls {
     buttons: Vec<&'static str>,
     /// Names valid as binding keys.
     bindable: Vec<&'static str>,
+    /// Controls with a Maschine function: name -> description.
+    maschine: Vec<(&'static str, &'static str)>,
 }
 
 #[derive(Serialize)]
@@ -83,6 +87,39 @@ fn reveal_config() -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+#[derive(Serialize)]
+struct MusicTables {
+    scales: Vec<&'static str>,
+    chords_chromatic: Vec<&'static str>,
+    chords_scale: Vec<&'static str>,
+    chord_sets: Vec<&'static str>,
+    rates: Vec<&'static str>,
+    grids: Vec<&'static str>,
+}
+
+#[tauri::command]
+fn music_tables() -> MusicTables {
+    use mikro_core::music::*;
+    MusicTables {
+        scales: SCALES.iter().map(|s| s.name).collect(),
+        chords_chromatic: CHORDS_CHROMATIC.iter().map(|c| c.name).collect(),
+        chords_scale: CHORDS_SCALE.iter().map(|c| c.name).collect(),
+        chord_sets: CHORD_SETS.iter().map(|c| c.name).collect(),
+        rates: RATES.iter().map(|r| r.name).collect(),
+        grids: GRIDS.iter().map(|r| r.name).collect(),
+    }
+}
+
+#[tauri::command]
+fn get_session(s: State<AppState>) -> Session {
+    s.rt.lock().session()
+}
+
+#[tauri::command]
+fn perform(s: State<AppState>, cmd: PerformCmd) {
+    s.rt.lock().perform(cmd);
+}
+
 #[tauri::command]
 fn test_midi(s: State<AppState>) {
     s.rt.lock().test_note();
@@ -90,7 +127,7 @@ fn test_midi(s: State<AppState>) {
 
 #[tauri::command]
 fn controls() -> Controls {
-    Controls { buttons: BUTTON_NAMES.to_vec(), bindable: bindable_names() }
+    Controls { buttons: BUTTON_NAMES.to_vec(), bindable: bindable_names(), maschine: MASCHINE_FUNCTIONS.to_vec() }
 }
 
 pub fn run() {
@@ -117,7 +154,10 @@ pub fn run() {
             controls,
             about,
             reveal_config,
-            test_midi
+            test_midi,
+            get_session,
+            perform,
+            music_tables
         ])
         .on_window_event(|window, event| {
             // While the app is in front, don't type key bindings into it.
