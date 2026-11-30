@@ -31,3 +31,7 @@ app/src-tauri/gen/
 # Screenshot harness output (regenerate: node tools/screenshots.mjs)
 app/src/screenshots/demo.json
 .edge-profile/
+
+# VitePress output
+site/.vitepress/dist/
+site/.vitepress/cache/

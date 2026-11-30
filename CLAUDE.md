@@ -123,4 +123,6 @@ Release plumbing, so it isn't broken by accident:
 - Updater signing key: `~/.tauri/mikro-mk3.key` (no password), public key in `tauri.conf.json` → `plugins.updater.pubkey`. The private key is the repo secret `TAURI_SIGNING_PRIVATE_KEY`. Never commit it. Losing it means installed copies can't update.
 - Tauri plugin versions must match on both sides: the npm `@tauri-apps/plugin-*` major.minor must equal the Rust `tauri-plugin-*` crate, which Rust 1.89 caps (`tauri build` fails on a mismatch).
 - `.github/workflows/ci.yml` runs the build and tests on pull requests.
+- The user manual is a VitePress site in `site/` (`pnpm -C site dev`), published to GitHub Pages by `.github/workflows/pages.yml` on pushes that touch `site/` or `docs/screenshots/`. When a user-visible feature changes, update the matching page in `site/guide/` in the same change. Screenshots come from `node tools/screenshots.mjs`.
+- The release workflow does nothing until the `TAURI_SIGNING_PRIVATE_KEY` secret is set.
 

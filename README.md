@@ -33,7 +33,7 @@ The app checks GitHub for a new release when it starts, and also when you press 
 
 ## Using it
 
-The full manual, with a clickable map of every control, is [`docs/manual.html`](docs/manual.html).
+The full manual, with a clickable map of every control, is at **[gcoulby.github.io/maschine-mikro-mk3-native-host](https://gcoulby.github.io/maschine-mikro-mk3-native-host/)** (source in `site/`).
 
 
 The **Overview** page walks through setup and sends a test note. **Perform** mirrors the device: transport, step grid, the screen, groups and scenes. You can drive everything from either the hardware or the window. **Mapping** shows every control and lets you rebind it. **Pad feel** tunes the velocity curve. **Lights** sets the colours.

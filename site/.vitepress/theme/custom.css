@@ -1,0 +1,46 @@
+@import url("https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap");
+
+:root {
+  --vp-font-family-base: "Barlow", system-ui, sans-serif;
+  --vp-c-brand-1: #b8650a;
+  --vp-c-brand-2: #9a5408;
+  --vp-c-brand-3: #b8650a;
+  --vp-c-brand-soft: rgba(245, 165, 36, 0.16);
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #f5a524 20%, #e5322d);
+  --vp-button-brand-text: #1a1305;
+  --vp-button-brand-bg: #f5a524;
+  --vp-button-brand-hover-bg: #ffb840;
+  --vp-button-brand-active-bg: #e09415;
+  --vp-button-brand-hover-text: #1a1305;
+  --vp-button-brand-active-text: #1a1305;
+}
+.dark {
+  --vp-c-brand-1: #f5a524;
+  --vp-c-brand-2: #ffb840;
+  --vp-c-brand-3: #f5a524;
+  --vp-c-bg: #111113;
+  --vp-c-bg-alt: #0c0c0e;
+  --vp-c-bg-soft: #19191c;
+}
+.vp-doc h1, .vp-doc h2, .vp-doc h3, .VPHero .name, .VPHero .text, .VPFeature .title {
+  font-family: "Barlow Semi Condensed", "Barlow", sans-serif;
+  letter-spacing: -0.01em;
+}
+/* Keycaps: <kbd>PLAY</kbd> */
+.vp-doc kbd {
+  font: 600 13px/1 "Barlow Semi Condensed", sans-serif;
+  letter-spacing: 0.02em;
+  background: #202024;
+  color: #f1efe9;
+  border: 1px solid #3a3a40;
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  padding: 3px 7px;
+  white-space: nowrap;
+}
+.vp-doc img { border-radius: 10px; border: 1px solid var(--vp-c-divider); }
+.VPHero .image-src { border: 0; border-radius: 16px; max-width: 560px; }
+
+/* The controls page uses the full width for the panel drawing. */
+.wide-page .VPDoc .container, .wide-page .VPDoc .content-container { max-width: 1180px !important; }

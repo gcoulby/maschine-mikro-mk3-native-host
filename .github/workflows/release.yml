@@ -23,12 +23,24 @@ jobs:
   release:
     runs-on: windows-latest
     steps:
+      # Until the updater signing key is set as a repo secret, do nothing (and keep the changesets).
+      - name: Check for the signing key
+        id: key
+        shell: bash
+        env:
+          KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -n "$KEY" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "::notice::TAURI_SIGNING_PRIVATE_KEY is not set; skipping the release."; fi
+
       - uses: actions/checkout@v4
+        if: steps.key.outputs.ok == 'true'
         with:
           fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
+        if: steps.key.outputs.ok == 'true'
       - uses: actions/setup-node@v4
+        if: steps.key.outputs.ok == 'true'
         with:
           node-version: 22
           cache: pnpm
@@ -36,13 +48,17 @@ jobs:
             pnpm-lock.yaml
             app/pnpm-lock.yaml
       - uses: dtolnay/rust-toolchain@stable
+        if: steps.key.outputs.ok == 'true'
       - uses: swatinem/rust-cache@v2
+        if: steps.key.outputs.ok == 'true'
         with:
           workspaces: app
 
       - run: pnpm install --frozen-lockfile
+        if: steps.key.outputs.ok == 'true'
 
       - name: Apply changesets
+        if: steps.key.outputs.ok == 'true'
         shell: bash
         run: |
           if ls .changeset/*.md 2>/dev/null | grep -v README.md >/dev/null; then
@@ -56,6 +72,7 @@ jobs:
           fi
 
       - name: Check for an existing release
+        if: steps.key.outputs.ok == 'true'
         id: ver
         shell: bash
         run: |
@@ -75,14 +92,14 @@ jobs:
             echo "EOF_NOTES"
           } >> "$GITHUB_OUTPUT"
 
-      - if: steps.ver.outputs.skip != 'true'
+      - if: steps.key.outputs.ok == 'true' && steps.ver.outputs.skip != 'true'
         run: pnpm -C app install --frozen-lockfile
-      - if: steps.ver.outputs.skip != 'true'
+      - if: steps.key.outputs.ok == 'true' && steps.ver.outputs.skip != 'true'
         run: pnpm -C app build
-      - if: steps.ver.outputs.skip != 'true'
+      - if: steps.key.outputs.ok == 'true' && steps.ver.outputs.skip != 'true'
         run: cargo test --manifest-path app/Cargo.toml --workspace
 
-      - if: steps.ver.outputs.skip != 'true'
+      - if: steps.key.outputs.ok == 'true' && steps.ver.outputs.skip != 'true'
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
