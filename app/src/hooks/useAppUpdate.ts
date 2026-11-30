@@ -11,7 +11,7 @@ export function useAppUpdate() {
 
   const recheck = useCallback(() => {
     // Dev builds have no release to compare against.
-    if (import.meta.env.DEV) return setStatus("Update checks are off in dev builds.");
+    if (import.meta.env.DEV && !(window as { __MIKRO_DEMO__?: boolean }).__MIKRO_DEMO__) return setStatus("Update checks are off in dev builds.");
     setStatus("Checking for updates…");
     check()
       .then((u) => {

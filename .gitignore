@@ -27,3 +27,7 @@ app/dist/
 app/src-tauri/gen/
 *.tsbuildinfo
 .temp/
+
+# Screenshot harness output (regenerate: node tools/screenshots.mjs)
+app/src/screenshots/demo.json
+.edge-profile/

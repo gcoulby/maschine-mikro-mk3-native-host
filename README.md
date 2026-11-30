@@ -8,6 +8,8 @@ It is also a reverse-engineering project. [`docs/protocol.md`](docs/protocol.md)
 
 > Not affiliated with or endorsed by Native Instruments. Maschine is a trademark of Native Instruments GmbH. This project only talks to hardware you own. It does not touch NI licensing, activation or firmware.
 
+![Perform page: transport, step grid, the device screen mirror and pad modes](docs/screenshots/perform.png)
+
 ## What it does
 
 - **Maschine workflow over MIDI.** Pad, Keyboard, Chords and Step modes. A sequencer with recording, count-in, quantize and undo/redo. 8 groups × 16 patterns, scenes, mute/solo, note repeat and an arpeggiator, a Control mode for CCs, automation and variation. SHIFT + pad does what the pad labels say (undo, redo, copy, paste, quantize, octave and so on). The full feature list, and what had to change for MIDI, is in [`docs/feature-parity.md`](docs/feature-parity.md).
@@ -30,6 +32,13 @@ The app checks GitHub for a new release when it starts, and also when you press 
 The **Overview** page walks through setup and sends a test note. **Perform** mirrors the device: transport, step grid, the screen, groups and scenes. You can drive everything from either the hardware or the window. **Mapping** shows every control and lets you rebind it. **Pad feel** tunes the velocity curve. **Lights** sets the colours.
 
 Settings are a plain TOML file at `%APPDATA%\mikro-mk3\config.toml`. You can edit it by hand, and the app reloads it when you save. The sequencer session (patterns, scenes, groups) is in `session.json` next to it.
+
+| | |
+|---|---|
+| ![Step mode](docs/screenshots/perform-step.png) | ![Mapping](docs/screenshots/mapping.png) |
+| Step mode: tap a step, turn the encoder to set its note | Mapping: every control, its Maschine function or your binding |
+
+Screenshots are made with `node tools/screenshots.mjs`, which renders the real UI with demo state from the engine.
 
 ## Build from source
 
