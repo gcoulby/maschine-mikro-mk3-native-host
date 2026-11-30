@@ -123,6 +123,7 @@ impl Engine {
             }
             InputEvent::Pad { idx, value } => self.pad(idx as usize, value, now, &mut fx),
         }
+        fx.extend(self.perform.take_logs().into_iter().map(Effect::Log));
         fx
     }
 
@@ -138,11 +139,14 @@ impl Engine {
             }
         }
         fx.extend(self.perform.tick(&self.cfg, now));
+        fx.extend(self.perform.take_logs().into_iter().map(Effect::Log));
         fx
     }
 
     pub fn command(&mut self, c: PerformCmd) -> Vec<Effect> {
-        self.perform.command(&self.cfg, c)
+        let mut fx = self.perform.command(&self.cfg, c);
+        fx.extend(self.perform.take_logs().into_iter().map(Effect::Log));
+        fx
     }
 
     /// Note-offs, key-ups, bend reset, transport stop.
@@ -462,6 +466,16 @@ mod tests {
         e.handle(InputEvent::Button { bit: kb, down: true }, t);
         e.handle(InputEvent::Button { bit: kb, down: false }, t);
         assert_eq!(e.perform.s.mode, crate::session::PadMode::Keyboard);
+    }
+
+    #[test]
+    fn shift_plus_pad16_is_octave_up_through_engine() {
+        let mut e = eng();
+        let t = Instant::now();
+        e.handle(InputEvent::Button { bit: SHIFT_BIT, down: true }, t);
+        let fx = e.handle(InputEvent::Pad { idx: 3, value: 4095 }, t); // pad 16
+        assert!(midi(&fx).is_empty(), "{:?}", midi(&fx));
+        assert_eq!(e.perform.s.pad_transpose, 12);
     }
 
     #[test]

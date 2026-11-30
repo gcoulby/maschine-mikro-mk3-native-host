@@ -230,6 +230,8 @@ pub struct Perform {
     clipboard: Option<Pattern>,
 
     message: Option<(String, String, Instant)>,
+    /// Messages for the UI activity log, drained by the engine.
+    logs: Vec<String>,
     pub warning: Option<String>,
 }
 
@@ -284,6 +286,7 @@ impl Perform {
             redo: vec![],
             clipboard: None,
             message: None,
+            logs: vec![],
             warning: None,
         }
     }
@@ -293,7 +296,14 @@ impl Perform {
     }
 
     fn msg(&mut self, big: impl Into<String>, small: impl Into<String>) {
-        self.message = Some((big.into(), small.into(), Instant::now()));
+        let (big, small) = (big.into(), small.into());
+        self.logs.push(if small.is_empty() { big.clone() } else { format!("{big}: {small}") });
+        self.message = Some((big, small, Instant::now()));
+    }
+
+    /// Activity-log lines since the last call.
+    pub fn take_logs(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.logs)
     }
 
     pub fn set_shift(&mut self, down: bool) {
@@ -1164,6 +1174,7 @@ impl Perform {
     }
 
     fn shift_pad(&mut self, i: usize) {
+        self.flash_sound[i] = Some(Instant::now());
         let step_scope = self.s.mode == PadMode::Step;
         let sel = self.sel();
         let in_scope = move |e: &Event| !step_scope || e.sound == sel;
@@ -2054,6 +2065,10 @@ impl Perform {
             "erase" => lit(self.erase),
             "follow" => lit(self.s.follow),
             "tap" => {
+                // Blinks on the beat only while the metronome is on.
+                if !self.s.metronome {
+                    return lit(false);
+                }
                 let beat = if self.running { (self.abs - self.start_abs as f64).rem_euclid(PPQN as f64) } else { self.abs % PPQN as f64 };
                 if beat < (PPQN / 8) as f64 { on } else { dim }
             }
@@ -2110,7 +2125,13 @@ impl Perform {
         }
         if self.shift {
             for (i, o) in out.iter_mut().enumerate() {
-                *o = if (12..16).contains(&i) { l.pad_mid } else { l.pad_dim };
+                *o = if self.flashing_sound(i, now) || held(i) {
+                    l.pad_bright
+                } else if (12..16).contains(&i) {
+                    l.pad_mid
+                } else {
+                    l.pad_dim
+                };
             }
             return out;
         }
@@ -2298,7 +2319,7 @@ impl Perform {
             fb.text5(0, 25, "SHIFT+MASCHINE: EXIT", 1, true);
             return fb;
         }
-        if self.shift {
+        if self.shift && self.message.is_none() {
             fb.text5(0, 0, "1UNDO 2REDO 5QUANT", 1, true);
             fb.text5(0, 8, "7/8 NUDGE  9 CLEAR", 1, true);
             fb.text5(0, 16, "10CLR AUTO 11/12C/P", 1, true);
@@ -2306,7 +2327,9 @@ impl Perform {
             return fb;
         }
 
-        let tag: String = if self.group_held {
+        let tag: String = if self.shift {
+            "SHIFT".into()
+        } else if self.group_held {
             "GROUP".into()
         } else if self.erase {
             "ERASE".into()
@@ -2347,7 +2370,8 @@ impl Perform {
         fb.fill_rect(0, 0, w, 9, true);
         fb.text5(2, 1, &tag, 1, false);
         let sym = if self.count_in || self.recording { '●' } else if self.running { '▶' } else { '■' };
-        let right = format!("{}{} {} {:.0}", group_name(self.s.group), self.s.g().pattern + 1, sym, self.s.bpm);
+        let metro = if self.s.metronome { "♩ " } else { "" };
+        let right = format!("{}{} {metro}{} {:.0}", group_name(self.s.group), self.s.g().pattern + 1, sym, self.s.bpm);
         fb.text5_right(128, 1, &right, 1, true);
 
         let (big, small) = if let Some((b, s, _)) = &self.message {
@@ -2602,6 +2626,40 @@ mod tests {
         let mut fx = vec![];
         p.pad_down(&c, 0, 99, &mut fx);
         assert_eq!(midi(&fx), vec![vec![0x90, 36, 99]]);
+    }
+
+    #[test]
+    fn shift_function_is_logged_and_shown_while_shift_held() {
+        let (mut p, c) = p();
+        let mut fx = vec![];
+        p.set_shift(true);
+        p.pad_down(&c, 15, 100, &mut fx); // octave +
+        let logs = p.take_logs();
+        assert_eq!(logs, vec!["+12: PAD TRANSPOSE".to_string()]);
+        let legend = {
+            let mut q = Perform::new(Session::default());
+            q.set_shift(true);
+            q.display()
+        };
+        assert!(p.display() != legend, "result replaces the legend while SHIFT is held");
+    }
+
+    #[test]
+    fn tap_led_only_blinks_with_metronome() {
+        let (mut p, c) = p();
+        let t0 = Instant::now();
+        p.tick(&c, t0);
+        let dim = c.leds.button_bound;
+        for k in 0..40 {
+            p.tick(&c, t0 + Duration::from_millis(k * 13));
+            assert_eq!(p.button_led(&c, "tap", false), dim);
+        }
+        p.s.metronome = true;
+        let lit = (0..80).any(|k| {
+            p.tick(&c, t0 + Duration::from_millis(600 + k * 13));
+            p.button_led(&c, "tap", false) == c.leds.button_on
+        });
+        assert!(lit);
     }
 
     #[test]
