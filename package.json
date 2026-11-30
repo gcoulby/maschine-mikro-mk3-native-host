@@ -1,6 +1,6 @@
 {
   "name": "mikro-mk3",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Maschine Mikro MK3 native-mode host. The app lives in app/; these scripts forward to it.",
   "packageManager": "pnpm@10.12.3",
